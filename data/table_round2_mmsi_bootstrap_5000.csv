@@ -13,8 +13,8 @@ pr_auc_a,pr_auc_b,delta,ci95_lo,ci95_hi,p_one_sided,p_two_sided,B_valid,n_vessel
 0.4805,0.3362,0.1443,0.0871,0.2214,0.0002,0.0002,5000,41,"SC-IF (Pure Residual, 12d)","G-IF (+Undirected COG, 13d)",NonLoit_Dedup
 0.5961,0.4034,0.1927,0.137,0.233,0.0002,0.0002,5000,41,"SC-IF (8-Seg Only, Pure, 11d)","G-IF (Global Only, 11d)",All_Full
 0.7458,0.6245,0.1213,0.0602,0.1687,0.0002,0.0002,5000,41,"SC-IF (8-Seg Only, Pure, 11d)","G-IF (Global Only, 11d)",All_Dedup
-0.2541,0.1985,0.0557,0.01,0.1181,0.0068,0.0002,5000,41,"SC-IF (8-Seg Only, Pure, 11d)","G-IF (Global Only, 11d)",NonLoit_Full
-0.4342,0.3647,0.0694,0.0147,0.135,0.006,0.0002,5000,41,"SC-IF (8-Seg Only, Pure, 11d)","G-IF (Global Only, 11d)",NonLoit_Dedup
+0.2541,0.1985,0.0557,0.01,0.1181,0.0068,0.0134,5000,41,"SC-IF (8-Seg Only, Pure, 11d)","G-IF (Global Only, 11d)",NonLoit_Full
+0.4342,0.3647,0.0694,0.0147,0.135,0.006,0.0118,5000,41,"SC-IF (8-Seg Only, Pure, 11d)","G-IF (Global Only, 11d)",NonLoit_Dedup
 0.5737,0.4034,0.1703,0.1356,0.1923,0.0002,0.0002,5000,41,"SC-IF (k-NN Only, Pure, 11d)","G-IF (Global Only, 11d)",All_Full
 0.7318,0.6245,0.1074,0.0651,0.132,0.0002,0.0002,5000,41,"SC-IF (k-NN Only, Pure, 11d)","G-IF (Global Only, 11d)",All_Dedup
 0.2688,0.1985,0.0703,0.0327,0.1307,0.0002,0.0002,5000,41,"SC-IF (k-NN Only, Pure, 11d)","G-IF (Global Only, 11d)",NonLoit_Full
@@ -32,6 +32,6 @@ pr_auc_a,pr_auc_b,delta,ci95_lo,ci95_hi,p_one_sided,p_two_sided,B_valid,n_vessel
 0.2997,0.2348,0.065,0.0378,0.1126,0.0002,0.0002,5000,41,"SC-IF (Full Context, 13d)","SC-GST (Full Context, 13d)",NonLoit_Full
 0.4719,0.4011,0.0708,0.0406,0.1067,0.0002,0.0002,5000,41,"SC-IF (Full Context, 13d)","SC-GST (Full Context, 13d)",NonLoit_Dedup
 0.6355,0.5588,0.0767,0.0464,0.1051,0.0002,0.0002,5000,41,"SC-IF (Full Context, 13d)",C-LSTM-AE,All_Full
-0.7696,0.7853,-0.0157,-0.0405,0.0082,0.90142,0.0002,5000,41,"SC-IF (Full Context, 13d)",C-LSTM-AE,All_Dedup
-0.2997,0.2937,0.006,-0.0382,0.0672,0.36693,0.0002,5000,41,"SC-IF (Full Context, 13d)",C-LSTM-AE,NonLoit_Full
-0.4719,0.5122,-0.0403,-0.0961,0.0049,0.95801,0.0002,5000,41,"SC-IF (Full Context, 13d)",C-LSTM-AE,NonLoit_Dedup
+0.7696,0.7853,-0.0157,-0.0405,0.0082,0.90142,0.19736,5000,41,"SC-IF (Full Context, 13d)",C-LSTM-AE,All_Dedup
+0.2997,0.2937,0.006,-0.0382,0.0672,0.36693,0.73365,5000,41,"SC-IF (Full Context, 13d)",C-LSTM-AE,NonLoit_Full
+0.4719,0.5122,-0.0403,-0.0961,0.0049,0.95801,0.08418,5000,41,"SC-IF (Full Context, 13d)",C-LSTM-AE,NonLoit_Dedup

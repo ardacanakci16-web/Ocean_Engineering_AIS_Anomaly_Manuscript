@@ -251,7 +251,7 @@ def mmsi_block_bootstrap(df_eval, score_a, score_b, B=5000, seed=42):
     ci_lo, ci_hi = np.percentile(diffs, [2.5, 97.5])
     # Exact Monte Carlo p-value (Phipson & Smyth 2010): (k + 1) / (B + 1)
     p_one = float((np.sum(diffs <= 0.0) + 1) / (len(diffs) + 1))
-    p_two = float(min(1.0, 2.0 * min(np.sum(diffs <= 0.0), np.sum(diffs >= 0.0)) + 1) / (len(diffs) + 1))
+    p_two = float(min(1.0, (2.0 * min(np.sum(diffs <= 0.0), np.sum(diffs >= 0.0)) + 1) / (len(diffs) + 1)))
     return {
         "pr_auc_a": round(pt_a, 4),
         "pr_auc_b": round(pt_b, 4),
@@ -620,12 +620,13 @@ def main():
         hdg = aux["hdg_deg"] if aux is not None and len(aux["hdg_deg"]) == len(tr) else np.full(len(tr), np.nan)
         rot_hdg = np.zeros(len(tr), dtype=np.float64)
         for i in range(1, len(tr)):
-            if np.isfinite(hdg[i]) and np.isfinite(hdg[i - 1]):
-                val = abs(rap.angular_diff_deg(hdg[i], hdg[i - 1]))
-            elif sog[i] >= 2.0 and sog[i - 1] >= 2.0:
-                val = abs(rap.angular_diff_deg(cog[i], cog[i - 1]))
-            else:
+            # Always mask near-zero speeds (SOG < 2.0 kn) to eliminate stationary/pivoting spikes
+            if sog[i] < 2.0 or sog[i - 1] < 2.0:
                 val = 0.0
+            elif np.isfinite(hdg[i]) and np.isfinite(hdg[i - 1]):
+                val = abs(rap.angular_diff_deg(hdg[i], hdg[i - 1]))
+            else:
+                val = abs(rap.angular_diff_deg(cog[i], cog[i - 1]))
             rot_hdg[i] = min(val, 40.0)
         return rot_hdg
 
@@ -636,8 +637,17 @@ def main():
         df = orig_enrich(self, tr, is_fit=True)
         tid = int(tr["traj_id"].iloc[0])
         aux = aux_by_tid.get(tid)
-        # Only use HDG for unperturbed tracks (or tracks matching length); for perturbed tracks mask SOG<2 kn + cap 40 deg/min
-        if aux is not None and len(aux["hdg_deg"]) == len(tr) and np.allclose(tr["cog"].to_numpy()[:5], resampled_tracks[tid]["cog"].to_numpy()[:5], atol=1e-3):
+        # Check FULL-track cog & sog equality so mid-track perturbations NEVER get overwritten by unperturbed HDG!
+        raw_tr = resampled_tracks.get(tid)
+        is_unperturbed = (
+            aux is not None
+            and raw_tr is not None
+            and len(aux["hdg_deg"]) == len(tr)
+            and len(raw_tr) == len(tr)
+            and np.allclose(tr["cog"].to_numpy(), raw_tr["cog"].to_numpy(), atol=1e-3)
+            and np.allclose(tr["sog"].to_numpy(), raw_tr["sog"].to_numpy(), atol=1e-3)
+        )
+        if is_unperturbed:
             df["abs_rot"] = compute_hdg_rot(tr, aux)
         else:
             sog = tr["sog"].to_numpy()
@@ -851,7 +861,7 @@ def main():
         rap.extract_windows_from_track(cm_c.enrich_track(resampled_tracks[tid], is_fit=False), 5, np.zeros(len(resampled_tracks[tid])), "real_unseen", "none", f"{tid}_real")
         for tid in future_unseen_ids
     ], ignore_index=True)
-    prs_c, f1s_c, eps_c, z12s_c = [], [], [], []
+    prs_c, f1s_c, fprs_c, eps_c, z12s_c = [], [], [], [], []
     for sd in SEEDS:
         m = IsolationForest(random_state=sd, **IF_BASE).fit(tr_c[rap.CONTEXT_FEATURES].to_numpy(dtype=np.float64))
         sv = -m.decision_function(va_c[rap.CONTEXT_FEATURES].to_numpy(dtype=np.float64))
@@ -862,7 +872,7 @@ def main():
         tmp["sc"] = st
         ev = rap.evaluate_predictions(tmp, "sc", thr, ons_c)
         rr = count_real_episodes(fu_c, sf, thr)
-        prs_c.append(ev["pr_auc"]); f1s_c.append(ev["f1"])
+        prs_c.append(ev["pr_auc"]); f1s_c.append(ev["f1"]); fprs_c.append(ev["fpr_window_pct"])
         eps_c.append(rr["real_sustained_ep"]); z12s_c.append(rr["real_z12_ep"])
     rap.PortApproachContextModel._get_direction_bin = orig_dir_bin
 
@@ -870,6 +880,7 @@ def main():
         "causal_trailing_pr_auc_mean": round(float(np.mean(prs_c)), 4),
         "causal_trailing_pr_auc_std": round(float(np.std(prs_c)), 4),
         "causal_trailing_f1_mean": round(float(np.mean(f1s_c)), 4),
+        "causal_trailing_fpr_pct_mean": round(float(np.mean(fprs_c)), 2),
         "causal_trailing_real_ep_mean": round(float(np.mean(eps_c)), 1),
         "causal_trailing_real_z12_mean": round(float(np.mean(z12s_c)), 1),
     }

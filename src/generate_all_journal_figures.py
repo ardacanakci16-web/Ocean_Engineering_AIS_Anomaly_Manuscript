@@ -578,7 +578,7 @@ def main():
         ax_t.set_ylim(ymin, ymax)
         ax_t.set_xlabel("Passage Elapsed Time (min)")
         ax_t.set_ylabel("Threshold-Normalized Score")
-        ax_t.set_title(f"{lbl_r} {desc.split(' — ')[1]} (Passage {sid})", fontsize=9.2)
+        ax_t.set_title(f"{lbl_r} {desc.split(' — ')[1]} (Passage {sid.replace('_real', '')})", fontsize=9.2)
         h1, l1 = ax_t.get_legend_handles_labels()
         h2, l2 = ax_sog.get_legend_handles_labels()
         ax_t.legend(h1 + h2, l1 + l2, loc="upper right", fontsize=7.1, ncol=2, framealpha=0.92)
