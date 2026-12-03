@@ -146,7 +146,7 @@ def main():
     draw_zone_rings(ax)
     ax.set_xlim(-118.50, -118.05)
     ax.set_ylim(33.45, 33.80)
-    ax.set_xlabel("Longitude (°W)")
+    ax.set_xlabel("Longitude (°E; negative = West)")
     ax.set_ylabel("Latitude (°N)")
     ax.set_title("(a) Directional Approach Corridors and Radial Zones")
     handles = [
@@ -225,7 +225,7 @@ def main():
 
     ax.set_xlim(-118.50, -118.05)
     ax.set_ylim(33.45, 33.80)
-    ax.set_xlabel("Longitude (°W)")
+    ax.set_xlabel("Longitude (°E; negative = West)")
     ax.set_ylabel("Latitude (°N)")
     ax.legend(loc="lower left", framealpha=0.94, fontsize=8.4)
     ax.grid(True, linestyle=":", alpha=0.35)
@@ -337,9 +337,9 @@ def main():
     short_labels = [
         "G-IF\n(Global Only)",
         "SC-IF\n(Route Ctx)",
-        "SC-IF\n(Speed/Kin Ctx)",
+        "SC-IF\n(Speed/Kin)",
         "SC-IF\n(Full Context)",
-        "SC-IF +\nVSR Cap",
+        "SC-IF + Emp.\nCap (9.5 kn)*",
     ]
     x = np.arange(len(df_abl))
     bar_cols = ["#d95f02", "#66c2a5", "#41ae76", "#1b9e77", "#006d2c"]
@@ -362,7 +362,7 @@ def main():
     ax2.bar(x + w/2, df_abl["real_z12_ep_mean"].to_numpy(), width=w, color="#d73027", alpha=0.88, label="Inner/Pilot Z1+Z2 Episodes")
     ax2.set_xticks(x)
     ax2.set_xticklabels(short_labels)
-    ax2.set_ylabel("Sustained Real-Data Episodes (5-Seed Mean)", color="#222222")
+    ax2.set_ylabel("Sustained Real-Data Alert Episodes (5-Seed Mean)", color="#222222")
     ax2.set_ylim(0, 92)
     ax2.grid(axis="y", linestyle="--", alpha=0.35)
 
@@ -372,7 +372,7 @@ def main():
     ax2_r.plot(x, df_abl["route_pr_auc"].to_numpy(), marker="o", lw=2.0, ls="--", color="#7570b3", label="Route Deviation PR-AUC")
     ax2_r.set_ylabel("Per-Type Controlled PR-AUC", color="#1b9e77")
     ax2_r.set_ylim(0, 0.32)
-    ax2.set_title("(b) Real-Data False-Alarm Reduction vs. Sensitivity")
+    ax2.set_title("(b) Real-Data Alert Volume vs. Per-Type PR-AUC")
     h1, l1 = ax2.get_legend_handles_labels()
     h2, l2 = ax2_r.get_legend_handles_labels()
     ax2.legend(h1 + h2, l1 + l2, loc="upper right", fontsize=7.4, framealpha=0.92)
@@ -405,8 +405,8 @@ def main():
     axes[1].set_xticks(alphas)
     axes[1].set_xticklabels(["1.0%", "2.5%", "5.0%"])
     axes[1].set_xlabel("Validation Clean FPR Budget (α)")
-    axes[1].set_ylabel("Real-Data Z1+Z2 Alarm Episodes")
-    axes[1].set_title("(b) Unseen-Vessel Inner/Pilot Alarms vs. α")
+    axes[1].set_ylabel("Real-Data Z1+Z2 Alert Episodes")
+    axes[1].set_title("(b) Unseen-Vessel Inner/Pilot Alerts vs. α")
     axes[1].legend(loc="upper left", fontsize=8.0)
     axes[1].grid(True, linestyle="--", alpha=0.35)
 
@@ -453,9 +453,9 @@ def main():
         axes[0].text(i, tot + 2.0, f"Total: {tot}", ha="center", fontsize=8.2, fontweight="bold")
     axes[0].set_xticks(x_m)
     axes[0].set_xticklabels(short_m)
-    axes[0].set_ylabel("Sustained Alarm Episodes (≥2 min)")
+    axes[0].set_ylabel("Sustained Alert Episodes (≥2 min)")
     axes[0].set_ylim(0, 108)
-    axes[0].set_title("(a) Real-Data Alarms by Approach Zone")
+    axes[0].set_title("(a) Real-Data Sustained Alerts by Approach Zone")
     axes[0].legend(loc="upper left", fontsize=7.6)
     axes[0].grid(axis="y", linestyle="--", alpha=0.35)
 
@@ -465,16 +465,16 @@ def main():
     c_off = np.array([df_real[df_real["model"] == m]["off_corridor_or_anchorage"].iloc[0] for m in m_order])
     c_oth = np.array([df_real[df_real["model"] == m]["other_kinematic_excursion"].iloc[0] for m in m_order])
 
-    axes[1].bar(x_m, c_pilot, width=0.52, color="#d73027", label="Pilot / Gate Deceleration (Routine)")
-    axes[1].bar(x_m, c_turn, width=0.52, bottom=c_pilot, color="#e66101", label="Sharp Fairway Turn (Routine)")
-    axes[1].bar(x_m, c_gap, width=0.52, bottom=c_pilot + c_turn, color="#7570b3", label="AIS Reception Gap Artifact (>5 min)")
+    axes[1].bar(x_m, c_pilot, width=0.52, color="#d73027", label="Pilot / Gate Deceleration (Heuristic)")
+    axes[1].bar(x_m, c_turn, width=0.52, bottom=c_pilot, color="#e66101", label="Sharp Fairway Turn (Heuristic)")
+    axes[1].bar(x_m, c_gap, width=0.52, bottom=c_pilot + c_turn, color="#7570b3", label="AIS Reception Gap (>300 s)")
     axes[1].bar(x_m, c_off, width=0.52, bottom=c_pilot + c_turn + c_gap, color="#377eb8", label="Off-Corridor / Anchorage Holding")
     axes[1].bar(x_m, c_oth, width=0.52, bottom=c_pilot + c_turn + c_gap + c_off, color="#1b9e77", label="Other Kinematic Excursion")
     axes[1].set_xticks(x_m)
     axes[1].set_xticklabels(short_m)
-    axes[1].set_ylabel("Sustained Alarm Episodes (≥2 min)")
+    axes[1].set_ylabel("Sustained Alert Episodes (≥2 min)")
     axes[1].set_ylim(0, 108)
-    axes[1].set_title("(b) Operational Cause Attribution of Alarms")
+    axes[1].set_title("(b) Heuristic Operational Cause Attribution")
     axes[1].legend(loc="upper left", fontsize=7.6)
     axes[1].grid(axis="y", linestyle="--", alpha=0.35)
     plt.tight_layout()
@@ -487,7 +487,7 @@ def main():
     thr_scif = summ["thresholds"]["SC-IF (Segment-Contextual IF)"]["thr_fpr_2p5"]
 
     case_specs = [
-        ("269_real", "(a)", "(b)", "Case 1: HEROIC ACE (MMSI 352915000) — Routine Inner-Zone Turn"),
+        ("269_real", "(a)", "(b)", "Case 1: HEROIC ACE (MMSI 352915000) — Inner-Zone Approach & Low-Speed Decel."),
         ("750_real", "(c)", "(d)", "Case 3: SEASPAN EMERALD (MMSI 477207700) — Off-Corridor Holding"),
         ("682_real", "(e)", "(f)", "Case 4: ONE BLUE JAY (MMSI 431080000) — 18-min AIS Gap Artifact"),
     ]
@@ -510,7 +510,7 @@ def main():
 
         ax_m.set_xlim(-118.50, -118.05)
         ax_m.set_ylim(33.45, 33.80)
-        ax_m.set_xlabel("Longitude (°W)")
+        ax_m.set_xlabel("Longitude (°E; negative = West)")
         ax_m.set_ylabel("Latitude (°N)")
         ax_m.set_title(f"{lbl_l} {desc.split(' — ')[0]}", fontsize=9.2, fontweight="bold")
         ax_m.legend(loc="lower left", fontsize=7.2, framealpha=0.92)

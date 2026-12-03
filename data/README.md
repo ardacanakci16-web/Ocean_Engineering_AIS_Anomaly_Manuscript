@@ -9,7 +9,7 @@ Ham AIS arşivi (~419 MB, `4.449.920` satır) dosya boyutu nedeniyle Git deposun
 1. **Kaynak:** [NOAA MarineCadastre AccessAIS](https://marinecadastre.gov/accessais/)
 2. **Coğrafi Sınır (San Pedro Bay — POLA/POLB):**
    - Enlem: `33.45°N – 33.80°N`
-   - Boylam: `-118.50°W – -118.05°W`
+   - Boylam: `118.50°W – 118.05°W` (`-118.50°E` – `-118.05°E`)
 3. **Tarih Aralığı:** `2024-10-01` – `2024-10-31` (Ekim 2024, 1 takvim ayı)
 4. İndirilen CSV dosyasını `data/1495888.csv` olarak kaydedin (veya `src/run_ais_pipeline.py` içindeki `RAW_CSV` yolunu güncelleyin).
 
