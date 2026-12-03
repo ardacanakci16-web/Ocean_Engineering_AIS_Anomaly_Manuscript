@@ -18,9 +18,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-RES_DIR = "/home/arda/AIS-Port-Approach-Anomaly-OE/results"
-FIG_DIR = "/home/arda/AIS-Port-Approach-Anomaly-OE/figures"
-MS_FIG_DIR = "/home/arda/AIS-Port-Approach-Anomaly-OE/manuscript/figures"
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+RES_DIR = os.path.join(REPO_ROOT, "results")
+FIG_DIR = os.path.join(REPO_ROOT, "plots")
+MS_FIG_DIR = os.path.join(REPO_ROOT, "paper", "figures")
 os.makedirs(FIG_DIR, exist_ok=True)
 os.makedirs(MS_FIG_DIR, exist_ok=True)
 
@@ -76,8 +77,45 @@ SHORT_LS = {
 }
 
 
-def draw_zone_rings(ax):
-    """Draw concentric approach zone rings (3.5, 8.0, 16.0 km) around breakwater midpoint."""
+def draw_zone_rings(ax, show_anch_labels=True):
+    """Draw San Pedro Bay coastline/breakwater/33 CFR 110.214 Anchorages F-G & radial zone rings."""
+    from matplotlib.patches import Polygon
+
+    # Simplified San Pedro Bay / Palos Verdes / Long Beach / Seal Beach land mask
+    land_poly = [
+        (-118.50, 33.80), (-118.05, 33.80), (-118.05, 33.702),
+        (-118.075, 33.720), (-118.105, 33.742), (-118.128, 33.754),
+        (-118.160, 33.760), (-118.195, 33.763), (-118.220, 33.760),
+        (-118.248, 33.752), (-118.276, 33.722), (-118.294, 33.705),
+        (-118.330, 33.715), (-118.375, 33.738), (-118.415, 33.745),
+        (-118.435, 33.775), (-118.420, 33.80),
+    ]
+    ax.add_patch(Polygon(land_poly, closed=True, facecolor="#ece7dc", edgecolor="#8c8475", linewidth=0.8, alpha=0.85, zorder=0))
+
+    # Federal Breakwater segments (San Pedro, Middle, Long Beach)
+    bw_segs = [
+        [(-118.271, 33.710), (-118.250, 33.713)],  # San Pedro Breakwater
+        [(-118.238, 33.710), (-118.188, 33.718)],  # Middle Breakwater
+        [(-118.175, 33.722), (-118.137, 33.724)],  # Long Beach Breakwater
+    ]
+    for seg in bw_segs:
+        ax.plot([seg[0][0], seg[1][0]], [seg[0][1], seg[1][1]], color="#2b2b2b", lw=2.3, solid_capstyle="butt", zorder=7)
+
+    # Exact 33 CFR 110.214(b)(6)-(7) Commercial Anchorage Grounds F & G
+    anch_f = [
+        (-118.134444, 33.718083), (-118.175694, 33.718056), (-118.165222, 33.703694),
+        (-118.158944, 33.680917), (-118.128833, 33.643389), (-118.114278, 33.679000),
+    ]
+    anch_g = [
+        (-118.188306, 33.718167), (-118.205167, 33.718167), (-118.238667, 33.707167),
+        (-118.217000, 33.680667), (-118.205278, 33.684139), (-118.193333, 33.703000),
+    ]
+    ax.add_patch(Polygon(anch_f, closed=True, facecolor="#9ecae1", edgecolor="#3182bd", linewidth=0.8, linestyle=":", alpha=0.28, zorder=1))
+    ax.add_patch(Polygon(anch_g, closed=True, facecolor="#9ecae1", edgecolor="#3182bd", linewidth=0.8, linestyle=":", alpha=0.28, zorder=1))
+    if show_anch_labels:
+        ax.text(-118.144, 33.685, "Anch. F", fontsize=6.8, color="#08519c", ha="center", va="center", fontweight="bold", zorder=7)
+        ax.text(-118.210, 33.699, "Anch. G", fontsize=6.8, color="#08519c", ha="center", va="center", fontweight="bold", zorder=7)
+
     km_lat = 111.32
     km_lon = 111.32 * np.cos(np.radians(GATE_MID[0]))
     theta = np.linspace(0, 2 * np.pi, 300)
@@ -152,6 +190,8 @@ def main():
     handles = [
         Line2D([0], [0], color="#08519c", lw=2.2, ls="-", label="Inbound Lane Centerlines"),
         Line2D([0], [0], color="#d94801", lw=2.2, ls="--", label="Outbound Lane Centerlines"),
+        Line2D([0], [0], color="#2b2b2b", lw=2.3, ls="-", label="Federal Breakwater"),
+        Line2D([0], [0], color="#3182bd", lw=4.0, alpha=0.4, label="Anchorages F & G (33 CFR 110.214)"),
         Line2D([0], [0], color="#333333", lw=1.0, ls="--", label="Approach Zone Rings (Z1–Z4)"),
         Line2D([0], [0], marker="^", color="w", markerfacecolor="#b2182b", markeredgecolor="k", ms=7, label="Breakwater Gates (POLA/POLB)"),
     ]

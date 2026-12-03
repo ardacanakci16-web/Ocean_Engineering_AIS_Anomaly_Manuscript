@@ -139,7 +139,8 @@ Ham NOAA AccessAIS verisi (`data/README.md` yönergelerine göre) indirildikten 
 | Hedef Çıktı | İlgili Makale Öğesi | Yeniden Üretme Komutu |
 | :--- | :--- | :--- |
 | Veri denetimi, 8 segment modeli, 4 dedektör, kontrollü test & gerçek hata analizi | Tablo 2, 3, 5, 6, 10, 11 | `python src/run_ais_pipeline.py` |
-| 5-tohum özellik ablasyonu, VSR hız sınırı, $\alpha$ taraması & pencere $W$ duyarlılığı | Tablo 7, 8, 9 | `python src/run_additional_experiments.py` |
+| 5-tohum özellik ablasyonu, keşifsel hız sınırı, $\alpha$ taraması & pencere $W$ duyarlılığı | Tablo 7, 9, 11 | `python src/run_additional_experiments.py` |
+| Nedensel ayrıştırma (`Pure-Residual SC-IF`, `SC-GST`), $B=5.000$ MMSI bootstrap, 5-fold CV, `HDG`-ROT, 33 CFR § 110.214 & $K$-duyarlılığı | Tablo 8, 10 (`data/table_round2_*.csv`) | `python src/run_round2_reviewer_experiments.py` |
 | Dergi kalitesinde 8 vektör/PNG şekil (300+ DPI, SI eksenli, renk körlüğü uyumlu) | Şekil 1–8 (`plots/Figure_1..8.png`) | `python src/generate_all_journal_figures.py` |
 | MTA yönetişim görselleri (`demo.gif` <10 MB & `architecture.png`) | README Şekil 1 & Şekil 2 | `python scripts/generate_mta_assets.py` |
 | *Ocean Engineering* uyumlu Word, PDF, ayrı Highlights ve Overleaf LaTeX paketi | `paper/` tüm teslim dosyaları | `python src/build_manuscript_docx_pdf.py` |

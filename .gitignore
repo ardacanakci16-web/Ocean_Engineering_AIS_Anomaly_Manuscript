@@ -9,6 +9,7 @@ venv/
 # Large raw NOAA AccessAIS CSV & intermediate multi-10MB scored dumps
 data/1495888.csv
 data/*.zip
+results/
 results/test_windows_scored.csv
 results/future_windows_scored.csv
 *.csv.gz
