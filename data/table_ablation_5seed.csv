@@ -1,0 +1,6 @@
+variant,n_features,pr_auc_mean,pr_auc_std,f1_mean,f1_std,roc_auc_mean,fpr_pct_mean,route_pr_auc,speed_drop_pr_auc,inner_overspeed_pr_auc,loitering_pr_auc,real_ep_mean,real_z12_ep_mean,train_sec_mean,infer_ms_win
+G-IF (Global Features Only),11,0.3988,0.0067,0.4055,0.0271,0.8807,2.85,0.1243,0.0721,0.1627,0.6147,71.6,51.2,0.41,0.005
+SC-IF (Route Context Only),12,0.5112,0.0036,0.4784,0.0087,0.8907,2.23,0.1933,0.0676,0.1659,0.8345,53.8,25.2,0.43,0.0049
+SC-IF (Speed & Kinematic Context Only),11,0.6493,0.005,0.5662,0.0026,0.9253,2.35,0.1808,0.2425,0.2313,0.9726,39.6,15.8,0.44,0.005
+SC-IF (Full Segment Context),13,0.6355,0.0037,0.5402,0.0081,0.9156,1.73,0.22,0.1718,0.1668,0.9885,30.4,4.0,0.44,0.0048
+SC-IF + Inner VSR Speed-Cap,14,0.6431,0.0027,0.5518,0.0075,0.9159,2.57,0.2177,0.1444,0.2305,0.9853,33.8,7.4,0.43,0.0048

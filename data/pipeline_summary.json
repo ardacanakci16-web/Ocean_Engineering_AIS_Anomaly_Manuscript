@@ -1,0 +1,104 @@
+{
+  "audit": {
+    "total_raw_rows": 4449920,
+    "total_unique_vessels": 1605,
+    "date_min": "2024-10-01 00:00:00",
+    "date_max": "2024-10-31 23:59:59",
+    "lat_min": 33.45,
+    "lat_max": 33.8,
+    "lon_min": -118.5,
+    "lon_max": -118.05,
+    "cargo_raw_rows": 460541,
+    "cargo_raw_vessels": 286,
+    "cargo_missing_sog": 6,
+    "cargo_missing_cog": 414,
+    "cargo_missing_heading": 17539,
+    "cargo_duplicates_removed": 93,
+    "cargo_underway_rows": 78629,
+    "cargo_underway_vessels": 284,
+    "raw_gaps_gt_5min": 1338,
+    "raw_gaps_gt_20min": 834,
+    "raw_jumps_gt_5km": 397,
+    "total_raw_segments": 1248,
+    "valid_passages": 651,
+    "valid_passage_vessels": 280,
+    "inbound_passages": 307,
+    "outbound_passages": 296,
+    "lateral_passages": 48,
+    "median_sampling_sec": 70.0,
+    "median_duration_min": 149.0,
+    "median_disp_km": 25.927793525379833,
+    "splits": {
+      "future_seen": {
+        "passages": 66,
+        "vessels": 33,
+        "inbound": 19,
+        "outbound": 40
+      },
+      "future_unseen": {
+        "passages": 157,
+        "vessels": 79,
+        "inbound": 87,
+        "outbound": 57
+      },
+      "test_clean": {
+        "passages": 83,
+        "vessels": 41,
+        "inbound": 33,
+        "outbound": 39
+      },
+      "train": {
+        "passages": 294,
+        "vessels": 130,
+        "inbound": 143,
+        "outbound": 136
+      },
+      "val": {
+        "passages": 51,
+        "vessels": 30,
+        "inbound": 25,
+        "outbound": 24
+      }
+    }
+  },
+  "thresholds": {
+    "GST (Global Stat.)": {
+      "thr_fpr_2p5": 8.698848980679127,
+      "thr_val_f1": 6.66566664013488
+    },
+    "G-IF (Global IF)": {
+      "thr_fpr_2p5": 0.07670375981931055,
+      "thr_val_f1": 0.026706233524206868
+    },
+    "SC-IF (Segment-Contextual IF)": {
+      "thr_fpr_2p5": 0.10978031967825813,
+      "thr_val_f1": 0.04029967425500214
+    },
+    "C-LSTM-AE (Contextual LSTM-AE)": {
+      "thr_fpr_2p5": 1.0029061913490285,
+      "thr_val_f1": 0.549068808555603
+    }
+  },
+  "cases": [
+    [
+      "Case_A_PilotDecel_FalseAlarmSuppressed",
+      "67_real"
+    ],
+    [
+      "Case_B_OffCorridor_Excursion",
+      "750_real"
+    ],
+    [
+      "Case_D_AIS_Gap_Artifact",
+      "682_real"
+    ]
+  ],
+  "train_windows": 41781,
+  "val_windows": 30709,
+  "val_pos_windows": 2417,
+  "test_windows": 32917,
+  "test_pos_windows": 2427,
+  "future_unseen_windows": 22116,
+  "future_unseen_passages": 157,
+  "future_unseen_vessels": 79
+}

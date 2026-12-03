@@ -1,0 +1,5 @@
+precision,recall,f1,pr_auc,roc_auc,fpr_window_pct,fa_passage_rate,event_recall_pct,median_latency_min,mean_latency_min,model,threshold_used
+0.3793,0.2246,0.2821,0.311,0.8345,2.89,0.4217,31.55,1.0,1.51,GST (Global Stat.),8.6988
+0.5244,0.3671,0.4319,0.4026,0.8836,3.0,0.4699,52.38,1.0,2.14,G-IF (Global IF),0.0767
+0.697,0.4265,0.5291,0.6343,0.9198,1.7,0.2048,47.02,1.0,2.73,SC-IF (Segment-Contextual IF),0.1098
+0.5744,0.4421,0.4997,0.5377,0.9103,2.27,0.3494,57.74,1.0,2.6,C-LSTM-AE (Contextual LSTM-AE),1.0029

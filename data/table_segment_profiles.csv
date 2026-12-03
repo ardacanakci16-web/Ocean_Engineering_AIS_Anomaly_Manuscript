@@ -1,0 +1,9 @@
+segment_id,zone,direction,n_points,sog_med_kn,sog_iqr_kn,sog_q05_q95,d_route_med_km,d_route_q95_km,rot_q95_deg_min
+0,Z1: Inner Breakwater (<3.5 km),Inbound,4109,6.83,3.09,"[2.8, 10.4]",0.175,1.51,14.91
+1,Z1: Inner Breakwater (<3.5 km),Outbound,4264,6.47,2.96,"[2.2, 9.3]",0.219,1.387,15.79
+2,Z2: Pilot Boarding (3.5-8 km),Inbound,4636,6.08,3.56,"[2.1, 9.6]",0.475,2.951,11.9
+3,Z2: Pilot Boarding (3.5-8 km),Outbound,4215,8.04,5.01,"[2.0, 11.3]",0.288,1.442,11.72
+4,Z3: Precautionary (8-16 km),Inbound,7369,8.2,2.33,"[4.1, 11.0]",0.308,2.056,7.12
+5,Z3: Precautionary (8-16 km),Outbound,5509,9.33,1.34,"[7.1, 11.7]",0.272,1.74,6.4
+6,Z4: Outer TSS (>=16 km),Inbound,5903,9.0,1.8,"[5.9, 11.3]",0.223,3.561,1.42
+7,Z4: Outer TSS (>=16 km),Outbound,4498,9.5,1.2,"[7.7, 12.1]",0.255,1.937,1.53

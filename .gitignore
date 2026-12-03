@@ -1,0 +1,26 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Large raw NOAA AccessAIS CSV & intermediate multi-10MB scored dumps
+data/1495888.csv
+data/*.zip
+results/test_windows_scored.csv
+results/future_windows_scored.csv
+*.csv.gz
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+
+# OS files
+.DS_Store
+Thumbs.db

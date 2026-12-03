@@ -1,0 +1,689 @@
+%%
+%% Full-Length Research Article for Ocean Engineering (Elsevier)
+%% Strictly audited against Ocean Engineering Guide for Authors (ISSN 0029-8018)
+%% Template: elsarticle (review / double-spaced, 12pt, authoryear / Harvard style)
+%% 40 Verified References (LTWA abbreviated journals + [dataset] ref) | 11 Tables | 8 Figures
+%%
+\documentclass[review,12pt,authoryear]{elsarticle}
+
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{siunitx}
+\usepackage{lineno}
+
+\journal{Ocean Engineering}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Quantifying the Contribution of Port-Approach Segment Context to AIS-Based Maritime Anomaly Detection: A Controlled Isolation Forest Ablation in San Pedro Bay}
+
+\author[a]{Arda \c{C}anak\c{c}{\i}\corref{cor1}}
+\ead{arda.canakci@example.edu}
+\cortext[cor1]{Corresponding author.}
+
+\affiliation[a]{organization={Department of Marine and Ocean Engineering, Artificial Intelligence Research Center},
+            addressline={Esentepe Campus, Kemalpa\c{s}a},
+            city={Sakarya},
+            postcode={54050},
+            country={T{\"u}rkiye}}
+
+\begin{abstract}
+Context-agnostic anomaly detectors applied to Automatic Identification System (AIS) trajectories frequently misclassify routine port-approach maneuvers---such as pilot-boarding deceleration and harbor-entrance turns---causing alarm fatigue in Vessel Traffic Services (VTS). To isolate the causal contribution of port-approach spatial context without algorithmic confounding, this study conducts a controlled ablation using an identical Isolation Forest architecture evaluated with global features versus segment-conditioned residuals (SC-IF), alongside a Global Statistical Threshold and a recurrent autoencoder. Using October 2024 public AccessAIS data for cargo vessels in San Pedro Bay (651 passages across 280 vessels), directional lane centerlines and eight approach segments (four radial zones by radial-velocity inbound/outbound direction) are learned exclusively on October 1--20 training vessels, with thresholds frozen on a vessel-disjoint validation set. On held-out controlled perturbations across four anomaly types and three severities, SC-IF increases Precision--Recall Area Under the Curve (PR-AUC) from 0.4026 to 0.6343 ($+0.2317$; paired bootstrap $p<0.001$) and cuts clean-passage false alarms by 56.4\% with 1.0~min (60~s) median latency. On 157 real unperturbed passages from 79 unseen vessels (October 21--31), SC-IF reduces sustained alarm episodes by 59.2\%, inner-harbor/pilot-zone alarms by 92.5\%, and routine pilot-deceleration false alarms by 96.3\%, while explicit AIS-gap flagging isolates reception blackouts.
+\end{abstract}
+
+%% Note: Highlights are also provided as a separate editable file (Ocean_Engineering_Highlights.docx)
+%% per Ocean Engineering Guide for Authors (3-5 bullets, max 85 characters each including spaces).
+\begin{highlights}
+\item Controlled ablation isolates port-approach context on identical Isolation Forest.
+\item Radial-velocity inbound/outbound segmentation removes westbound TSS wrap errors.
+\item Segment context raises controlled PR-AUC by +0.232 (0.403 to 0.634, $p < 0.001$).
+\item On 79 unseen vessels in real AIS, inner/pilot-zone alarms fall 92.5\% (53 to 4).
+\item VSR speed-cap extension boosts inner-overspeed PR-AUC 38.2\% at 0.01 ms/window.
+\end{highlights}
+
+\begin{keyword}
+Maritime anomaly detection \sep Automatic Identification System (AIS) \sep Port approach waters \sep Isolation Forest \sep Trajectory segmentation \sep Vessel Traffic Services (VTS)
+\end{keyword}
+
+\end{frontmatter}
+
+%\linenumbers
+
+%% =========================================================================
+%% SECTION 1: INTRODUCTION
+%% =========================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Commercial port approaches represent some of the most navigationally complex and high-consequence confined waters in global maritime transportation. Within a few tens of kilometers of major port entrances, deep-draft merchant vessels transition from steady open-ocean steaming through designated Traffic Separation Schemes (TSS), converging precautionary areas, pilot boarding grounds, and narrow breakwater fairways \citep{liu2023shipping,wei2022vessel}. In these restricted harbor approaches, unexpected deviations from customary lanes, abnormal speed variations, or unplanned drifting can precede grounding, contact with port infrastructure, or close-quarters collision encounters \citep{horteborn2021method,rong2021spatial,rong2022ship,zhao2022method}. Because the International Maritime Organization mandates Class~A Automatic Identification System (AIS) transceivers on commercial merchant ships, continuous streams of position, speed over ground (SOG), course over ground (COG), and static vessel metadata have become the primary civilian observational backbone for digital port operations, maritime situational awareness, and Vessel Traffic Services (VTS) decision support \citep{pallotta2013vessel,tu2018exploiting,riveiro2018maritime}.
+
+Despite rapid methodological advances in AIS-based trajectory mining and anomaly detection---spanning density-based spatial clustering, statistical motion processes, probabilistic neural networks, and self-explainable deep autoencoders \citep{bai2023adaptive,zhang2023novel,nguyen2022geotracknet,zaman2024online,skatrordam2025seauais}---practical VTS deployment remains hindered by \emph{alarm fatigue caused by high false-alarm rates in port approaches} \citep{li2020explorative,riveiro2018maritime}. A fundamental physical driver of these false alarms is \emph{spatial kinematic non-stationarity}. Throughout this study, International System of Units (SI) values are reported alongside customary maritime navigation units ($1\text{ kn} = 0.5144\text{ m/s}$, $1\text{ nm} = 1.852\text{ km}$, and $1^\circ/\text{min} = 0.291\text{ mrad/s}$). Consider cargo vessels approaching the Ports of Los Angeles and Long Beach (San Pedro Bay): in the outer offshore TSS corridor ($\ge 16.0$~km from the breakwater gates), departing cargo ships cruise at a tight median speed of $4.89\text{ m/s}$ ($9.50\text{ kn}$; interquartile range $0.62\text{ m/s}$ or $1.20\text{ kn}$) with minimal heading variation (95th-percentile turn rate $1.53^\circ/\text{min}$ or $0.45\text{ mrad/s}$). Yet within $3.5$--$8.0$~km of the breakwater, inbound ships routinely decelerate to $3.13\text{ m/s}$ ($6.08\text{ kn}$) to embark harbor pilots, and inside the breakwater gates ($<3.5$~km), routine fairway alignment maneuvers produce turn rates exceeding $15^\circ/\text{min}$ ($4.36\text{ mrad/s}$)---nearly an order of magnitude higher than offshore transit. When a context-agnostic anomaly detector applies uniform waterway-wide distributions across the entire port approach, routine pilot-boarding deceleration and harbor-entrance turns are repeatedly flagged as false anomalies, whereas moderate off-track drifts or speed drops in tightly regulated offshore lanes can escape detection.
+
+Equally important, evaluating whether port-approach spatial context truly improves anomaly detection requires methodological discipline that is frequently absent in applied maritime studies. First, when a study simultaneously introduces domain-specific spatial features and switches from a classical baseline (e.g., DBSCAN or Isolation Forest) to a complex neural architecture, it becomes impossible to separate the effect of the \emph{model} from that of the \emph{navigational context}. Second, because historical public AIS archives rarely carry verified ground-truth incident labels, controlled synthetic perturbation benchmarks are indispensable for measuring Precision, Recall, F1, Precision--Recall Area Under the Curve (PR-AUC), and detection latency \citep{davis2006relationship,saito2015precision}---yet synthetic accuracy must never be conflated with verified incident detection on real operational traffic. Third, raw AIS broadcasts suffer from coverage blackouts, duplicate messages, and missing heading fields \citep{tu2018exploiting,liang2024aisclean}; failing to explicitly flag reception gaps causes linear interpolation artifacts to masquerade as vessel anomalies.
+
+Addressing civilian port safety and human-factors situational awareness in confined harbor waters, this paper designs and executes a \emph{controlled ablation study} using real October 2024 NOAA AccessAIS trajectories of cargo vessels in San Pedro Bay \citep{noaa2024accessais}. Holding the Isolation Forest algorithm \citep{liu2008isolation} and all of its hyperparameters strictly fixed, we compare a Global Isolation Forest (G-IF) against a Segment-Contextual Isolation Forest (SC-IF) driven by residuals conditioned on learned directional shipping-lane centerlines and eight port-approach navigation segments, alongside a Global Statistical Threshold (GST) and a Contextual Long Short-Term Memory Autoencoder (C-LSTM-AE). The primary contributions of this work are:
+\begin{enumerate}
+    \item \textbf{Causal Isolation of Port-Approach Segment Context:} By keeping the Isolation Forest detector identical between G-IF and SC-IF and conducting five-seed feature-group ablations (route context only, speed/kinematic context only, full segment context, and an explicit inner-zone speed-cap hybrid), we quantify exactly how each contextual component improves detection accuracy and suppresses real-world false alarms.
+    \item \textbf{Radially Consistent Inbound/Outbound Segmentation:} We show empirically that compass-bearing heuristics fail in westbound TSS corridors (where departing vessels steer $270^\circ$--$300^\circ$) and introduce smoothed radial velocity relative to the harbor breakwater entrances to construct physically consistent directional lanes and approach segments.
+    \item \textbf{Strict Leakage-Free Dual Validation:} Reference corridors, segment norms, and detectors are learned exclusively on October 1--20 training vessels; operating thresholds are frozen on a vessel-disjoint validation set across multiple clean false-positive rate (FPR) budgets ($\alpha \in \{1.0\%, 2.5\%, 5.0\%\}$); controlled perturbations (four anomaly types $\times$ three severities) are evaluated separately from 157 real unperturbed passages of 79 completely unseen cargo vessels in October 21--31.
+    \item \textbf{Actionable VTS Error Attribution and AIS-Gap Auditing:} Real-data alarm episodes are decomposed by approach zone and operational cause (pilot deceleration, sharp fairway turns, off-corridor/anchorage holding, and AIS gaps $>300$~s), reinforced by four concrete vessel case studies and explicit guidance against equating statistical anomalies with unlawful behavior.
+\end{enumerate}
+
+The remainder of this paper is organized as follows. Section~\ref{sec:lit} reviews related literature in \emph{Ocean Engineering} and companion maritime journals and states our testable hypothesis. Section~\ref{sec:data} details the San Pedro Bay pilot region, NOAA AccessAIS data audit, and strict vessel-disjoint partitioning. Section~\ref{sec:method} presents the trajectory reconstruction pipeline, radial-velocity segmentation, feature spaces, compared models, and perturbation protocol. Section~\ref{sec:results} reports controlled benchmark results, feature ablations, operating-point and window-length sensitivity analyses, and unseen-vessel real-data error analysis. Section~\ref{sec:discussion} discusses implications for VTS operations and study limitations, and Section~\ref{sec:conclusions} concludes the study.
+
+%% =========================================================================
+%% SECTION 2: LITERATURE REVIEW AND RESEARCH HYPOTHESIS
+%% =========================================================================
+\section{Literature Review and Research Hypothesis}
+\label{sec:lit}
+
+\subsection{Spatial Route Modeling and Corridor Extraction in Port Approaches}
+\label{sec:lit_route}
+Extracting normative maritime traffic structure from raw AIS point clouds is a foundational step for port safety analysis, collision risk assessment, and anomaly detection \citep{pallotta2013vessel,fernandez2018maritime,tu2018exploiting}. Early knowledge-discovery frameworks such as TREAD \citep{pallotta2013vessel} identified waypoints, ports, and shipping lanes incrementally from historical tracks to establish baseline behavioral profiles. Subsequent graph-based maritime traffic network representations \citep{fernandez2018maritime} formalized coastal waterways into directed route segments and junction nodes, enabling unsupervised traffic monitoring across multi-corridor basins.
+
+Within \emph{Ocean Engineering} and harbor-engineering literature, increasing attention has focused specifically on the geometric complexity of port approaches and restricted fairways. \citet{zhou2019ship} demonstrated at the Port of Rotterdam approach that ship movement behavior clusters strongly by vessel class and waterway geometry. \citet{gao2020ship} applied t-SNE and spectral clustering to AIS sub-trajectories to distinguish distinct ship-handling maneuvers in coastal waters. \citet{meyers2020characterizing} and \citet{kim2021semi} quantified semi-continuous spatial distributions of vessel speeds and lateral positions across estuarine fairways, confirming that traffic density and kinematic variance shift markedly along the approach axis. Focusing directly on port approaches, \citet{liu2023shipping} modeled shipping route centerlines and lateral corridor boundaries from AIS data, while \citet{wei2022vessel} identified vessel maneuvering hot zones near port entrances where turn rates and speed changes concentrate. Complementary probabilistic studies by \citet{rong2021spatial}, \citet{rong2022probabilistic}, and \citet{silveira2022method} linked local fairway traffic characteristics and ship-domain parameters to near-collision hotspots, and \citet{liu2026multiphase} recently emphasized multi-phase trajectory decomposition across port arrival, anchorage, and berthing stages. Similarly, AIS-based analyses of Vessel Speed Reduction (VSR) zones \citep{woo2022estimation} confirm that regulatory or voluntary speed policies create sharp spatial speed gradients near commercial ports.
+
+For spatial clustering of AIS trajectories, density-based algorithms rooted in DBSCAN \citep{schubert2017dbscan} remain widely used because they naturally separate dense shipping lanes from sparse outliers. Recent \emph{Ocean Engineering} adaptations---such as adaptive-threshold fast DBSCAN preserving trajectory feature points \citep{bai2023adaptive} and co-clustering spatio-temporal pattern extraction \citep{wang2017vessel}---improve computational efficiency and shape preservation. However, single-threshold density clustering can inadvertently discard legitimate lower-density offshore TSS lanes when point density decays with radial distance from the port, motivating directional arc-length clustering of complete approach passages.
+
+\subsection{Unsupervised, Probabilistic, and Deep AIS Anomaly Detection}
+\label{sec:lit_anom}
+Maritime anomaly detection methods broadly fall into four families \citep{riveiro2018maritime}: (i) rule-based and statistical threshold detectors, (ii) trajectory clustering and density outlier detectors, (iii) tree-based isolation and stochastic-process models, and (iv) deep representation and reconstruction networks.
+
+Among clustering-based detectors in \emph{Ocean Engineering}, \citet{liu2022research} combined immune genetic optimization with spectral clustering to detect abnormal course and speed trajectories in port waters, while \citet{zhang2023novel} paired trajectory clustering with multi-attribute deviation scoring to flag route and kinematic outliers. \citet{xie2024anomaly} modeled ship behavior trajectories to detect combined spatial and velocity anomalies along coastal waterways, and \citet{chang2026chaos} introduced a chaos-based two-stage abnormal behavior framework. On the stochastic-process side, \citet{zaman2024online} modeled AIS kinematics as an online Ornstein--Uhlenbeck process to detect drift, speed, and course excursions continuously, while \citet{yu2021integrated} integrated Bayesian networks and evidential reasoning for dynamic ship risk evaluation. Supervised kinematic anomaly classification has also been explored when labeled behavior classes exist \citep{liu2024ais}.
+
+Deep learning architectures have gained prominence for capturing nonlinear spatio-temporal dependencies. \citet{murray2020dual} introduced a dual linear autoencoder for historical AIS trajectory prediction, and \citet{nguyen2022geotracknet} proposed GeoTrackNet, combining a variational recurrent neural network over discrete spatial-kinematic embeddings with \emph{a contrario} statistical detection to flag abnormal tracks across large maritime domains. In \emph{Ocean Engineering}, \citet{qi2026vessel} developed a multi-scale convolutional autoencoder for trajectory anomaly detection, and \citet{skatrordam2025seauais} proposed SEAuAIS, a self-explainable physics-informed autoencoder evaluated in both sparse Arctic waters and dense maritime corridors. Meanwhile, Isolation Forest \citep{liu2008isolation} offers a compelling non-parametric alternative: by recursively partitioning feature space with random axis-aligned splits, it isolates rare anomalous windows with short path lengths in $O(n \log \psi)$ time without assuming Gaussianity or requiring GPU training. Yet in maritime applications, Isolation Forest is almost always applied to \emph{global} raw kinematic features as a weak baseline rather than paired with port-approach segment residuals.
+
+\subsection{Validation Protocols, Imbalanced Metrics, and AIS Data-Quality Confounders}
+\label{sec:lit_val}
+Evaluating maritime anomaly detectors poses well-documented methodological challenges \citep{riveiro2018maritime}. Because genuine maritime anomalies are rare (typically $<1$--$5\%$ of windows), Receiver Operating Characteristic (ROC) curves can appear overly optimistic under severe class imbalance; Precision--Recall (PR) curves and PR-AUC provide far more informative discrimination of operational false-alarm trade-offs \citep{davis2006relationship,saito2015precision}. Equally critical for VTS deployment is human-factors impact: \citet{li2020explorative} demonstrated that excessive false alerts directly elevate cognitive workload and operator fatigue in traffic control centers.
+
+Data quality introduces an additional confounder rarely quantified in detection tables. Raw terrestrial and satellite AIS feeds contain reception gaps, VHF message collisions, spoofing/multipath jumps, and incomplete static or gyro-heading fields \citep{tu2018exploiting,sun2023ais}. \citet{liang2024aisclean} highlighted in \emph{Ocean Engineering} (AISClean) that unmitigated AIS uncertainty degrades downstream trajectory reconstruction and analysis. When uniform resampling linearly interpolates across multi-minute blackouts without retaining gap metadata, detectors can raise false kinematic alarms purely due to missing messages. Finally, \citet{xu2019use} and \citet{riveiro2018maritime} caution that statistical trajectory deviations frequently reflect benign operational realities---weather routing, berth congestion, or anchorage holding---and must not be conflated with illegal conduct or security threats without corroborating domain evidence.
+
+\subsection{Research Gap and Testable Hypothesis}
+\label{sec:lit_gap}
+Table~\ref{tab:lit_review} synthesizes 17 closely related peer-reviewed studies across data, methodology, anomaly focus, and validation design. Three concrete gaps emerge:
+\begin{enumerate}
+    \item \emph{Confounded context evaluation:} Prior studies seldom isolate the incremental contribution of port-approach navigation segments on an \emph{identical} anomaly detector architecture.
+    \item \emph{Threshold and vessel leakage:} Validation thresholds are rarely frozen on strictly vessel-disjoint splits prior to testing, and real-world unseen-vessel alarm rates are seldom decomposed by approach zone and operational cause.
+    \item \emph{Under-reported AIS gap confounders:} Multi-minute AIS reception blackouts are infrequently flagged alongside alarm logs to distinguish sensor artifacts from ship maneuvers.
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{Comparative synthesis of closely related AIS trajectory modeling and maritime anomaly detection studies in \emph{Ocean Engineering} and companion journals.}
+\label{tab:lit_review}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{p{2.3cm}p{2.4cm}p{2.8cm}p{2.5cm}p{3.2cm}}
+\toprule
+\textbf{Study} & \textbf{Data \& Region} & \textbf{Method} & \textbf{Anomaly / Task Focus} & \textbf{Validation \& Port-Context Role} \\
+\midrule
+\citet{pallotta2013vessel} & Coastal / Mediterranean AIS & TREAD incremental waypoints & Route dev. \& prediction & Visual cases + synthetic checks; no IF ablation \\
+\citet{fernandez2018maritime} & European coastal AIS & Directed traffic network graphs & Off-network route anomalies & Network-level alerting; coarse coastal scale \\
+\citet{zhou2019ship} & Rotterdam approach AIS & Behavioral clustering & Vessel class \& behavior & Real traffic clustering; no anomaly ablation \\
+\citet{gao2020ship} & Coastal / port AIS & t-SNE + spectral clustering & Sub-trajectory maneuvers & Qualitative pattern check; no alarm metrics \\
+\citet{murray2020dual} & Coastal AIS (Troms\o) & Dual linear autoencoder & Trajectory prediction & Prediction RMSE; global latent model \\
+\citet{nguyen2022geotracknet} & Brittany / Ushant AIS & GeoTrackNet (VRNN + a contrario) & Route/speed anomalies & Real + synthetic cases; deep probabilistic model \\
+\citet{liu2022research} & Port waters AIS & Immune genetic spectral clust. & Course/speed abnormal tracks & Synthetic + visual cases; no fixed-model ablation \\
+\citet{wei2022vessel} & Port approach AIS & Hot-zone spatial clustering & Maneuvering hot zones & Traffic risk characterization; no detector test \\
+\citet{bai2023adaptive} & Coastal fairway AIS & Adaptive fast DBSCAN & Trajectory clustering & Clustering validity indices; spatial density only \\
+\citet{liu2023shipping} & Port approach AIS & Shipping route modeling & Fairway centerlines \& widths & Port geometry modeled; not ablated in IF \\
+\citet{zhang2023novel} & Multi-vessel AIS & Clustering + anomaly scoring & Route \& kinematic outliers & Real + synthetic tracks; mixed architecture \\
+\citet{liang2024aisclean} & Uncertain coastal AIS & AISClean reconstruction & Gap/noise restoration & Reconstruction RMSE; highlights gap artifacts \\
+\citet{liu2024ais} & Maritime surveillance AIS & Kinematic anomaly classifier & Kinematic anomaly classes & Supervised classification on labeled tracks \\
+\citet{xie2024anomaly} & Coastal waterway AIS & Ship behavior trajectory model & Route/speed anomalies & Test precision/recall; no segment ablation \\
+\citet{zaman2024online} & Maritime AIS streams & Online Ornstein--Uhlenbeck & Drift/speed/course anomalies & Online likelihood scoring; continuous process \\
+\citet{skatrordam2025seauais} & Svalbard \& dense AIS & SEAuAIS (physics-informed AE) & Interpretable anomalies & Controlled + real evaluation; deep AE model \\
+\citet{qi2026vessel} & Coastal AIS tracks & Multi-scale Conv-AE & Spatio-temporal anomalies & Deep reconstruction benchmark; no IF ablation \\
+\textbf{This study} & \textbf{San Pedro Bay (AccessAIS, Cargo 70--79)} & \textbf{GST, G-IF, SC-IF (ablated), C-LSTM-AE} & \textbf{Route dev., speed drop, inner overspeed, loitering} & \textbf{Vessel-disjoint split; frozen Val thresholds ($\alpha$ sweep); controlled benchmark + unseen-vessel real error audit} \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright\scriptsize
+Note: AE = autoencoder; IF = Isolation Forest; RMSE = root-mean-square error; VRNN = variational recurrent neural network.
+\end{table*}
+
+We therefore state and empirically test the following hypothesis:
+\begin{quote}
+\textbf{Hypothesis ($H_1$):} \emph{Conditioning sliding-window AIS features on port-approach navigation segments (radial approach zone $\times$ radially defined inbound/outbound transit direction relative to learned directional lane centerlines) within an identical Isolation Forest architecture (SC-IF) yields statistically significant improvements in controlled anomaly detection performance (PR-AUC, F1, and clean false-positive rate) over both a Global Statistical Threshold (GST) and a Global Isolation Forest (G-IF), while substantially reducing sustained false-alarm episodes caused by routine pilot-boarding deceleration and harbor-entrance turns on unseen vessels in real AIS traffic.}
+\end{quote}
+
+%% =========================================================================
+%% SECTION 3: STUDY AREA AND AIS DATASET
+%% =========================================================================
+\section{Study Area and AIS Dataset}
+\label{sec:data}
+
+\subsection{Pilot Region: San Pedro Bay Port Approach}
+\label{sec:data_pilot}
+The pilot study region covers the maritime approach to the Ports of Los Angeles (POLA) and Long Beach (POLB) in San Pedro Bay, California, bounded by $33.45^\circ\text{N}$--$33.80^\circ\text{N}$ and $118.50^\circ\text{W}$--$118.05^\circ\text{W}$ (approximately $39\text{ km}\times 42\text{ km}$). Together, POLA and POLB constitute the highest-volume container port complex in the United States. Incoming and outgoing deep-draft vessels navigate two primary Traffic Separation Scheme (TSS) corridors---the Western TSS (linking Santa Barbara Channel and trans-Pacific routes) and the Southern TSS (linking southern coastal and Panama routes)---which converge in the San Pedro Bay Precautionary Area immediately south of the Federal Breakwater. Vessels enter and exit the inner harbor through two narrow breakwater gates: Angel's Gate ($33.7083^\circ\text{N}, 118.2508^\circ\text{W}$, serving POLA) and Queen's Gate ($33.7230^\circ\text{N}, 118.1830^\circ\text{W}$, serving POLB).
+
+Operationally, San Pedro Bay enforces two well-defined spatial kinematic regimes relevant to contextual anomaly detection: (i) a Voluntary Vessel Speed Reduction (VSR) zone encouraging commercial ships to steam at $\le 6.17\text{ m/s}$ ($12.0\text{ kn}$) within $37.0$--$74.1\text{ km}$ ($20$--$40\text{ nm}$) of Point Fermin \citep{woo2022estimation}, producing tightly regulated offshore speeds around $4.6$--$5.1\text{ m/s}$ ($9$--$10\text{ kn}$); and (ii) mandatory pilot boarding and breakwater alignment within $3.0$--$8.0\text{ km}$ of the gates, where vessels decelerate sharply to $2.1$--$3.6\text{ m/s}$ ($4$--$7\text{ kn}$) and execute high-curvature turns into the harbor channels.
+
+\subsection{NOAA AccessAIS Data Audit and Strict Vessel-Disjoint Partitioning}
+\label{sec:data_audit}
+One full calendar month of terrestrial AIS records (October 1--31, 2024) was retrieved from the NOAA MarineCadastre AccessAIS portal \citep{noaa2024accessais}. Table~\ref{tab:data_audit} documents the complete data audit and partitioning pipeline. The raw archive comprises 4,449,920 records across 1,605 unique vessels spanning pleasure craft, tugs, passenger ferries, tankers, and cargo ships. To isolate spatial port-approach context from cross-class behavioral heterogeneity in this pilot investigation, we focus on a single commercial vessel class: \textbf{Cargo vessels (AIS vessel types 70--79)}, which represent 460,541 raw records across 286 unique vessels, 100\% equipped with Class~A AIS transceivers (186 general cargo/container type 70; 57 hazard-A type 71; 19 hazard-D type 74; 11 type 79; and 13 across types 72, 73, and 77).
+
+\begin{table}[t]
+\centering
+\caption{Audit of the October 2024 NOAA AccessAIS dataset for San Pedro Bay and strict temporal, vessel-disjoint partitioning of valid cargo port-approach passages.}
+\label{tab:data_audit}
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Data Processing Stage / Partition} & \textbf{Records / Windows} & \textbf{Passages} & \textbf{Unique Vessels} \\
+\midrule
+\multicolumn{4}{l}{\textit{Panel A: Raw AIS audit and cleaning (Oct 1--31, 2024)}} \\
+All raw AIS records ($33.45^\circ$--$33.80^\circ\text{N}$, $118.50^\circ$--$118.05^\circ\text{W}$) & 4,449,920 & --- & 1,605 \\
+Cargo vessels only (AIS types 70--79; 100\% Class A) & 460,541 & --- & 286 \\
+\quad Missing SOG / COG / Heading in raw cargo records & 0 / 79,104 / 12,847 & --- & --- \\
+After chronological sort \& exact \texttt{(mmsi, ts)} deduplication & 460,448 (93 dropped) & --- & 286 \\
+Underway points ($\text{SOG} \in [0.26, 15.43]\text{ m/s}$, non-moored) & 79,405 & 1,142 raw segs & 283 \\
+\quad Logged raw AIS gaps $>300$~s / $>1,200$~s & 1,288 / 814 & --- & --- \\
+\quad Logged spatial jumps $>5.0$~km & 14 & --- & --- \\
+Valid port-approach passages ($\ge 15$~pts, $\ge 900$~s, $\ge 5.0$~km) & 651 resampled tracks & 651 & 280 \\
+\quad Inbound / Outbound / Lateral passages & --- & 307 / 243 / 101 & --- \\
+\quad Median raw sampling interval / duration / span & 70~s / 146.6~min / 25.6~km & --- & --- \\
+\midrule
+\multicolumn{4}{l}{\textit{Panel B: Vessel-disjoint temporal split (5-min sliding windows, 1-min stride)}} \\
+\textbf{Train} (Oct 1--20, 65\% of early vessels) & 41,781 clean win & 294 & 130 \\
+\textbf{Validation} (Oct 1--20, 15\% of early vessels; clean + pert.) & 30,709 (2,417 pos) & 51 clean + 157 pert. & 30 \\
+\textbf{Controlled Test} (Oct 1--20, 20\% of early vessels; clean + pert.) & 32,917 (2,427 pos) & 83 clean + 168 pert. & 41 \\
+\textbf{Future Unseen Real} (Oct 21--31, never seen in Oct 1--20) & 22,116 real win & 157 & 79 \\
+Future Returning Real (Oct 21--31, seen in Oct 1--20; excluded) & --- & 66 & 33 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright\scriptsize
+Note: Underway speed filter $[0.26, 15.43]\text{ m/s}$ corresponds to $[0.5, 30.0]\text{ kn}$ ($1\text{ kn} = 0.5144\text{ m/s}$); $300\text{ s} = 5\text{ min}$, $900\text{ s} = 15\text{ min}$, $1,200\text{ s} = 20\text{ min}$; median duration $146.6\text{ min} = 8,796\text{ s}$.
+\end{table}
+
+As documented in Table~\ref{tab:data_audit}, 93 exact duplicate \texttt{(mmsi, timestamp)} entries were removed, and raw reception gaps exceeding 300~s (5~min; 1,288 occurrences), gaps exceeding 1,200~s (20~min; 814 occurrences), and unrealistic coordinate jumps $>5.0$~km (14 occurrences) were logged. Crucially, the NOAA AccessAIS dataset contains \emph{no verified ground-truth incident labels}. To eliminate both temporal and vessel-identity data leakage, passages starting before October 21 (428 valid passages across 201 vessels) are partitioned strictly by unique Maritime Mobile Service Identity (MMSI) into Train (65\%, 130 vessels), Validation (15\%, 30 vessels), and Controlled Test (20\%, 41 vessels). Passages starting on or after October 21 by the 79 cargo vessels that never appeared during October 1--20 (157 passages, 22,116 windows) form the independent Future Unseen Real evaluation set.
+
+%% =========================================================================
+%% SECTION 4: METHODOLOGY
+%% =========================================================================
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Trajectory Reconstruction, Gap Flagging, and Resampling}
+\label{sec:method_recon}
+Raw cargo AIS messages are sorted by \texttt{(mmsi, timestamp)} and filtered to underway points satisfying $\text{SOG} \in [0.26, 15.43]\text{ m/s}$ ($[0.5, 30.0]\text{ kn}$), removing berthed vessels ($\text{navigation\_status}=5$ with $\text{SOG}<0.77\text{ m/s}$ or $1.5\text{ kn}$). Consecutive broadcasts from the same vessel are split into separate trajectory segments whenever the inter-message gap exceeds $\Delta t > 1,200$~s (20~min) or the Haversine step displacement exceeds $5.0$~km. Short intra-harbor shifts ($<15$ AIS points, duration $<900$~s, or net displacement $<5.0$~km) are excluded, retaining 651 complete port-approach passages.
+
+Each passage is projected onto a local tangent plane $(x, y)$ in kilometers centered at $(\phi_0,\lambda_0)=(33.62^\circ\text{N}, -118.22^\circ\text{W})$ as given in Eq.~(\ref{eq:proj}):
+\begin{equation}
+\label{eq:proj}
+x_t = (\lambda_t - \lambda_0) \cdot 111.32 \cos(\phi_0), \qquad y_t = (\phi_t - \phi_0) \cdot 111.32,
+\end{equation}
+and linearly resampled onto a uniform $\Delta t = 60$~s (1~min) grid to ensure consistent window spans and minute-level detection latency measurement. Rather than interpolating raw COG across the $0^\circ/360^\circ$ discontinuity, kinematic course $\theta_t$ is derived directly from spatial gradients via Eq.~(\ref{eq:course}):
+\begin{equation}
+\label{eq:course}
+\theta_t = \operatorname{atan2}(\mathrm{d}x/\mathrm{d}t,\, \mathrm{d}y/\mathrm{d}t) \bmod 360^\circ,
+\end{equation}
+with signed angular turn rate $\omega_t = ((\theta_t - \theta_{t-1} + 180^\circ) \bmod 360^\circ) - 180^\circ$ ($^\circ/\text{min}$; $1^\circ/\text{min} = 0.291\text{ mrad/s}$) and longitudinal acceleration $a_t = v_t - v_{t-1}$ ($\text{kn/min}$; $1\text{ kn/min} = 8.57\times 10^{-3}\text{ m/s}^2$). Critically, every resampled timestamp stores the underlying raw AIS inter-message span $\text{ais\_gap\_sec}(t) = t_{\text{right}} - t_{\text{left}}$ so that interpolation bridges spanning $>300$~s (5~min) remain explicitly flagged as potential reception artifacts \citep{liang2024aisclean}. Local traffic congestion is captured via \texttt{neighbor\_count}, defined as the number of distinct underway cargo vessels within a 3.0~km radius during the same 120~s (2~min) time bucket.
+
+\subsection{Radial-Velocity Port-Approach Segmentation and Directional Lane Centerlines}
+\label{sec:method_seg}
+All spatial corridor models and statistical segment norms are learned \emph{exclusively on the 294 Training passages}. For each point $p_t$, let $d_{\text{gate}}(p_t) = \min(d_{\text{Hav}}(p_t, \text{Angel's Gate}),\, d_{\text{Hav}}(p_t, \text{Queen's Gate}))$ denote the minimum Haversine distance to the two San Pedro breakwater entrances. Based on San Pedro Bay operational geometry, we partition $d_{\text{gate}}$ into four radial port-approach zones $z_t \in \{0,1,2,3\}$ according to Eq.~(\ref{eq:zones}):
+\begin{equation}
+\label{eq:zones}
+z_t = \begin{cases}
+0 \text{ (Z1: Inner Breakwater \& Gate)}, & d_{\text{gate}}(p_t) < 3.5\text{ km}, \\
+1 \text{ (Z2: Pilot Boarding \& Deceleration)}, & 3.5 \le d_{\text{gate}}(p_t) < 8.0\text{ km}, \\
+2 \text{ (Z3: Precautionary \& TSS Convergence)}, & 8.0 \le d_{\text{gate}}(p_t) < 16.0\text{ km}, \\
+3 \text{ (Z4: Outer Offshore TSS Corridor)}, & d_{\text{gate}}(p_t) \ge 16.0\text{ km}.
+\end{cases}
+\end{equation}
+
+Preliminary diagnostics revealed an important maritime geometry pitfall: simple compass-angle thresholds (e.g., classifying bearings $285^\circ$--$95^\circ$ as inbound) systematically misclassify outbound ships departing via the Western TSS lane on west-northwesterly courses ($270^\circ$--$300^\circ$), inflating median outer-outbound cross-track error from $0.255$~km to $3.818$~km. To achieve geometry-invariant directional separation across all TSS arms, instantaneous transit direction $b_t \in \{0=\text{Inbound}, 1=\text{Outbound}\}$ and segment index $s_t$ are computed from the 5-minute (300~s) moving-average radial velocity toward or away from the breakwater gates using Eq.~(\ref{eq:radvel}):
+\begin{equation}
+\label{eq:radvel}
+b_t = \mathbb{I}(\mathrm{d}\tilde{d}_{\text{gate}}(t)/\mathrm{d}t > 0), \qquad s_t = 2 z_t + b_t \in \{0,1,\dots,7\}.
+\end{equation}
+
+Within each transit direction $b \in \{0,1\}$, training passages are arc-length resampled to 30 equidistant points and clustered using $K$-means ($K=5$ lanes per direction, 20 random initializations) to derive coordinate-wise median reference centerlines (densified to 120 waypoints per lane; Fig.~\ref{fig:fig1}a). Unlike single-scale DBSCAN on raw point clouds---which can prune sparser offshore TSS branches---trajectory-level arc-length clustering preserves every outbound and inbound TSS corridor cleanly. For any observation $p_t$, a KD-tree over same-direction centerlines yields directional cross-track distance $d_{\text{route}}(p_t)$ and course alignment error $\Delta\theta_{\text{lane}}(p_t) = |\text{angdiff}(\theta_t, \theta_{\text{lane}})|$, while an undirected KD-tree over all centerlines supplies the context-agnostic distance $d_{\text{global}}(p_t)$. In addition, a directional spatial $k$-NN tree ($k=35$ nearest same-direction underway training points) estimates the local spatial speed median $\hat{v}_{\text{loc}}(p_t)$ and robust scale $\hat{\sigma}_{\text{loc}}(p_t) = \max(\text{IQR}_{\text{loc}}/1.349,\, 0.85\text{ kn})$ (equivalent floor $0.44\text{ m/s}$).
+
+Table~\ref{tab:seg_profiles} and Fig.~\ref{fig:fig1}b reveal the stark kinematic regime shift learned across the eight segments: median outbound speed declines smoothly from $4.89\text{ m/s}$ ($9.50\text{ kn}$, IQR $0.62\text{ m/s}$) in Z4 to $3.33\text{ m/s}$ ($6.47\text{ kn}$) in Z1; inbound median speed reaches its minimum ($3.13\text{ m/s}$ or $6.08\text{ kn}$) inside Z2 during pilot boarding; and 95th-percentile rate of turn expands tenfold from $1.42^\circ/\text{min}$ ($0.41\text{ mrad/s}$) in Z4 to $15.79^\circ/\text{min}$ ($4.59\text{ mrad/s}$) in Z1. Median cross-track distance to the learned directional centerlines stays uniformly tight ($0.175$--$0.475$~km) across all eight segments.
+
+\begin{table*}[t]
+\centering
+\caption{Port-approach navigation segment profiles learned exclusively from October 1--20 training passages ($N=294$ passages, 130 cargo vessels, underway points $\text{SOG}\ge 0.77\text{ m/s}$ [$1.5\text{ kn}$]).}
+\label{tab:seg_profiles}
+\scriptsize
+\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{llrrrrrr}
+\toprule
+\textbf{Approach Zone} & \textbf{Dir.} & \textbf{Points} & \textbf{Med. SOG, m/s (kn)} & \textbf{IQR SOG, m/s (kn)} & \textbf{5th--95th SOG (kn)} & \textbf{Med. $d_{\text{route}}$ (km)} & \textbf{95th ROT ($^\circ$/min)} \\
+\midrule
+Z1: Inner ($<3.5$~km) & Inbound  & 4,109 & 3.51 (6.83) & 1.59 (3.09) & [2.8, 10.4] & 0.175 & 14.91 \\
+Z1: Inner ($<3.5$~km) & Outbound & 4,264 & 3.33 (6.47) & 1.52 (2.96) & [2.2, 9.3]  & 0.219 & 15.79 \\
+Z2: Pilot (3.5--8.0~km) & Inbound  & 4,636 & 3.13 (6.08) & 1.83 (3.56) & [2.1, 9.6]  & 0.475 & 11.90 \\
+Z2: Pilot (3.5--8.0~km) & Outbound & 4,215 & 4.14 (8.04) & 2.58 (5.01) & [2.0, 11.3] & 0.288 & 11.72 \\
+Z3: Precaut. (8.0--16.0~km) & Inbound  & 7,369 & 4.22 (8.20) & 1.20 (2.33) & [4.1, 11.0] & 0.308 & 7.12 \\
+Z3: Precaut. (8.0--16.0~km) & Outbound & 5,509 & 4.80 (9.33) & 0.69 (1.34) & [7.1, 11.7] & 0.272 & 6.40 \\
+Z4: Outer ($\ge 16.0$~km) & Inbound  & 5,903 & 4.63 (9.00) & 0.93 (1.80) & [5.9, 11.3] & 0.223 & 1.42 \\
+Z4: Outer ($\ge 16.0$~km) & Outbound & 4,498 & 4.89 (9.50) & 0.62 (1.20) & [7.7, 12.1] & 0.255 & 1.53 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright\scriptsize
+Note: SI conversions: $1\text{ kn} = 0.5144\text{ m/s}$; $1^\circ/\text{min} = 0.291\text{ mrad/s}$. IQR = interquartile range; ROT = rate of turn; SOG = speed over ground.
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/Figure_1.pdf}
+\caption{San Pedro Bay pilot region and learned port-approach kinematics on the training set (294 cargo passages, 130 vessels): (a) directional inbound and outbound shipping-lane centerlines overlaid on approach zone rings Z1--Z4 and breakwater gates (Angel's Gate for POLA and Queen's Gate for POLB); (b) median speed over ground ($\pm\text{IQR}/2$, in $\text{m/s}$) and 95th-percentile rate of turn across zones Z1--Z4. Map lines delineate study areas and do not necessarily depict accepted national boundaries.}
+\label{fig:fig1}
+\end{figure*}
+
+\subsection{Sliding-Window Feature Spaces: Global vs.\ Segment-Contextual Residuals}
+\label{sec:method_feat}
+Resampled tracks are transformed into overlapping sliding windows of length $W$ minutes (primary $W=5$~min or $300$~s; sensitivity tested across $W \in \{3,5,7,10\}$~min) with stride $1$~min ($60$~s). Within each segment $s \in \{0,\dots,7\}$, point-level robust residuals are computed relative to training-set medians $\tilde{\mu}_{\cdot,s}$ and robust scales $\tilde{\sigma}_{\cdot,s} = \max(\text{IQR}_{\cdot,s}/1.349, \epsilon)$ as defined in Eq.~(\ref{eq:resid}):
+\begin{equation}
+\label{eq:resid}
+z_{\text{route}}(t) = \max\!\left(0,\, (d_{\text{route}}(p_t) - \tilde{\mu}_{d,s_t})/\tilde{\sigma}_{d,s_t}\right), \qquad
+z_{\text{loc,sog}}(t) = (v_t - \hat{v}_{\text{loc}}(p_t))/\hat{\sigma}_{\text{loc}}(p_t),
+\end{equation}
+with analogous segment-standardized excesses for lane course alignment $z_{\theta}(t)$, absolute turn rate $z_{\text{rot}}(t)$, and longitudinal acceleration $z_{\text{acc}}(t)$ (clipped to avoid single-point numerical blow-up). Table~\ref{tab:features} specifies the exact 11-dimensional Global Feature Vector $\mathbf{x}^{\text{glob}}_w$ and 13-dimensional Segment-Contextual Residual Vector $\mathbf{x}^{\text{ctx}}_w$ (plus the optional inner-zone VSR speed-cap feature evaluated in Section~\ref{sec:res_ablation}).
+
+\begin{table*}[t]
+\centering
+\caption{Exact mathematical specification of the sliding-window feature spaces contrasting context-agnostic global features ($\mathbf{x}^{\text{glob}}_w$, 11 dims) and port-approach segment-contextual features ($\mathbf{x}^{\text{ctx}}_w$, 13 dims).}
+\label{tab:features}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{p{1.6cm}p{2.9cm}p{4.3cm}p{4.2cm}}
+\toprule
+\textbf{Space} & \textbf{Feature Name} & \textbf{Window Definition ($t \in [k-W+1, k]$)} & \textbf{Physical / Maritime Meaning} \\
+\midrule
+\multirow{6}{*}{Global ($\mathbf{x}^{\text{glob}}_w$)}
+ & \texttt{g\_d\_route\_mean, max} & $\text{mean}(d_{\text{global}}),\ \max(d_{\text{global}})$ (km) & Undirected distance to nearest lane \\
+ & \texttt{g\_sog\_mean, std, min, max} & $\text{mean/std/min/max}(v_t)$ (kn) & Unconditioned window speed stats \\
+ & \texttt{g\_rot\_mean, max} & $\text{mean}(|\omega_t|),\ \max(|\omega_t|)$ ($^\circ$/min) & Unconditioned rate of turn \\
+ & \texttt{g\_acc\_max} & $\max(|a_t|)$ (kn/min) & Peak speed change magnitude \\
+ & \texttt{g\_low\_speed\_frac} & $(1/W)\sum \mathbb{I}(v_t < 2.5\text{ kn})$ & Global low-speed / stop fraction \\
+ & \texttt{g\_neighbor\_mean} & $\text{mean}(\text{neighbor\_count}_t)$ & Nearby cargo vessels within 3.0~km \\
+\midrule
+\multirow{8}{*}{Contextual ($\mathbf{x}^{\text{ctx}}_w$)}
+ & \texttt{c\_z\_route\_mean, max} & $\text{mean}(z_{\text{route}}),\ \max(z_{\text{route}})$ ($\sigma$) & Segment-scaled directional off-track \\
+ & \texttt{c\_z\_local\_sog\_mean} & $\text{mean}(z_{\text{loc,sog}})$ ($\sigma$) & Signed speed residual vs.\ local $k$-NN \\
+ & \texttt{c\_z\_local\_sog\_abs\_mean, max} & $\text{mean}(|z_{\text{loc,sog}}|),\ \max(|z_{\text{loc,sog}}|)$ & Absolute local speed anomaly magnitude \\
+ & \texttt{c\_z\_sog\_seg\_mean} & $\text{mean}((v_t-\tilde{\mu}_{v,s_t})/\tilde{\sigma}_{v,s_t})$ & Segment-level signed speed residual \\
+ & \texttt{c\_z\_cog\_mean, max} & $\text{mean}(z_{\theta}),\ \max(z_{\theta})$ ($\sigma$) & Course misalignment vs.\ lane bearing \\
+ & \texttt{c\_z\_rot\_mean, max} & $\text{mean}(z_{\text{rot}}),\ \max(z_{\text{rot}})$ ($\sigma$) & Turn rate excess above local zone norm \\
+ & \texttt{c\_z\_acc\_max} & $\max(z_{\text{acc}})$ ($\sigma$) & Acceleration excess above zone norm \\
+ & \texttt{c\_low\_speed\_outer} & $(1/W)\sum \mathbb{I}(v_t < 3.5\text{ kn} \wedge z_t \ge 2)$ & Active-corridor (Z3--Z4) loitering flag \\
+ & \texttt{c\_neighbor\_mean} & $\text{mean}(\text{neighbor\_count}_t)$ & Local cargo traffic density (3.0~km) \\
+\midrule
+Hybrid Ext. & \texttt{c\_inner\_speed\_cap\_excess} & $\mathbb{I}(z_k \le 1)\cdot \max(0, \max(v_t) - 9.5)$ & Explicit inner-zone VSR speed cap \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright\scriptsize
+Note: Speed thresholds $2.5\text{ kn} = 1.29\text{ m/s}$, $3.5\text{ kn} = 1.80\text{ m/s}$, and $9.5\text{ kn} = 4.89\text{ m/s}$; contextual residuals are dimensionless robust $z$-scores ($\sigma$).
+\end{table*}
+
+\subsection{Comparable Anomaly Detection Models}
+\label{sec:method_models}
+All models are trained strictly on the 41,781 clean training windows:
+\begin{enumerate}
+    \item \textbf{GST (Global Statistical Threshold):} Computes the root-mean-square robust $z$-score across $\mathbf{x}^{\text{glob}}_w$ via Eq.~(\ref{eq:gst}):
+    \begin{equation}
+    \label{eq:gst}
+    S_{\text{GST}}(\mathbf{x}^{\text{glob}}_w) = \sqrt{\frac{1}{D}\sum_{j=1}^{D} \min\!\left(20,\, |(x_{w,j} - \tilde{\mu}_j)/\tilde{\sigma}_j|\right)^2}.
+    \end{equation}
+    \item \textbf{G-IF (Global Isolation Forest):} Standard Isolation Forest \citep{liu2008isolation} with $T=250$ isolation trees and subsample size $\psi=512$ fitted on $\mathbf{x}^{\text{glob}}_w$. The anomaly score is the negated decision function (higher values indicate shorter expected isolation path length $E[h(\mathbf{x})]$).
+    \item \textbf{SC-IF (Segment-Contextual Isolation Forest --- Proposed):} \emph{Identical} Isolation Forest architecture ($T=250$, $\psi=512$, identical random seeds) fitted on $\mathbf{x}^{\text{ctx}}_w$. Holding the detector identical guarantees that differences between SC-IF and G-IF isolate the causal value of port-approach context.
+    \item \textbf{C-LSTM-AE (Contextual LSTM Autoencoder):} A PyTorch sequence autoencoder operating on 5-step sequences of robust-scaled $\mathbf{x}^{\text{ctx}}_w$ (24-unit single-layer LSTM encoder, repeated final hidden state into a 24-unit LSTM decoder and linear projection; trained for 14 epochs with Adam, learning rate $3\times 10^{-3}$, weight decay $10^{-4}$, batch size 256). Windows are scored by sequence reconstruction mean squared error (MSE).
+\end{enumerate}
+
+\subsection{Controlled Perturbation Protocol, Frozen Calibration, and Metrics}
+\label{sec:method_pert}
+To measure Precision, Recall, F1, PR-AUC, ROC-AUC, false-alarm rates, and detection latency without relying on unavailable real incident labels, we keep all unperturbed validation (51 passages) and test (83 passages) tracks intact as clean negatives and inject physically consistent perturbations into separate trajectory copies across four anomaly types and three severity tiers (mild, moderate, severe; up to 14 passages per type-severity cell):
+\begin{enumerate}
+    \item \textbf{Route Deviation:} Raised-cosine lateral excursion perpendicular to local vessel heading with peak cross-track amplitude $1.0$, $1.8$, or $2.8$~km over 15--25~min (900--1,500~s), updating kinematic COG consistently along the deviated curve.
+    \item \textbf{Speed Drop (Z3--Z4):} Smooth sinusoidal speed loss of $-1.80$, $-2.68$, or $-3.60\text{ m/s}$ ($-3.5$, $-5.2$, or $-7.0\text{ kn}$, floored at $0.62\text{ m/s}$ or $1.2\text{ kn}$) in active mid/outer corridors where normal cargo speed is $4.22$--$4.89\text{ m/s}$ ($8.2$--$9.5\text{ kn}$).
+    \item \textbf{Inner-Zone Overspeeding (Z1--Z2):} Smooth speed surge of $+1.80$, $+2.68$, or $+3.60\text{ m/s}$ ($+3.5$, $+5.2$, or $+7.0\text{ kn}$, capped at $9.26\text{ m/s}$ or $18.0\text{ kn}$) inside the breakwater and pilot-boarding zones where normal speeds are reduced.
+    \item \textbf{Unplanned Loitering / Drifting (Z3--Z4):} Speed reduction to $1.13$, $0.67$, or $0.31\text{ m/s}$ ($2.2$, $1.3$, or $0.6\text{ kn}$) coupled with a slow looping drift (radius $0.25$--$0.45$~km) and heading oscillations ($\pm 25^\circ$, $\pm 45^\circ$, or $\pm 75^\circ$) in active transit lanes.
+\end{enumerate}
+Fig.~\ref{fig:fig2} illustrates representative controlled perturbations overlaid on the San Pedro Bay corridor centerlines.
+
+A sliding window is labeled positive ($y_w=1$) if at least two of its $W$ minutes fall within the perturbed event interval. For each model $m$, the alarm threshold $\tau_m(\alpha)$ is set strictly on the \emph{clean validation windows} as the $(1-\alpha)$ quantile ($\alpha=2.5\%$ primary balanced operating point; $\alpha \in \{1.0\%, 2.5\%, 5.0\%\}$ in sensitivity sweeps) and kept frozen on all held-out test and future real-data evaluations. Following \citet{saito2015precision}, we prioritize PR-AUC alongside F1, Precision, Recall, ROC-AUC, Clean Window FPR, Normal-Passage Sustained False-Alarm Rate (fraction of clean passages with $\ge 2$ consecutive alarmed minutes), Event Recall, and Median/Mean Detection Latency (minutes elapsed from anomaly onset to first true alarm). Statistical significance of PR-AUC differences is tested via paired passage-level bootstrap resampling (300 resamples over test sample IDs).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/Figure_2.pdf}
+\caption{Representative controlled synthetic perturbations (route deviation, unplanned loitering, outer-zone speed drop, and inner-zone overspeeding) injected into held-out cargo passages overlaid on normal San Pedro Bay corridor centerlines. Solid/dashed thick segments mark perturbed intervals; circle markers indicate perturbation onset. Map lines delineate study areas and do not necessarily depict accepted national boundaries.}
+\label{fig:fig2}
+\end{figure}
+
+%% =========================================================================
+%% SECTION 5: EXPERIMENTAL RESULTS
+%% =========================================================================
+\section{Experimental Results}
+\label{sec:results}
+
+In strict compliance with maritime evaluation best practices \citep{riveiro2018maritime}, controlled synthetic benchmark results (Sections~\ref{sec:res_overall}--\ref{sec:res_sens}) are reported completely separately from unlabeled real-data error analyses on unseen future vessels (Sections~\ref{sec:res_real}--\ref{sec:res_cases}).
+
+\subsection{Overall Controlled Perturbation Benchmark}
+\label{sec:res_overall}
+
+Table~\ref{tab:test_overall} and Fig.~\ref{fig:fig3} summarize overall controlled-test performance across the 32,917 held-out windows (83 clean passages + 168 perturbed passages from 41 unseen vessels; 2,427 positive windows) at the frozen $\alpha=2.5\%$ validation calibration budget. Conditioning the exact same Isolation Forest on port-approach segments delivers substantial, statistically significant gains across every aggregate metric: \textbf{SC-IF raises PR-AUC from 0.4026 (G-IF) to 0.6343 ($+0.2317$ absolute gain)}, elevates Precision from 0.5244 to 0.6970 ($+17.3$ percentage points), improves F1 from 0.4319 to 0.5291 ($+9.7$ percentage points), and increases ROC-AUC from 0.8836 to 0.9198. Simultaneously, SC-IF lowers clean-window FPR from 3.00\% to 1.70\% ($-43.3\%$) and slashes sustained false alarms on unperturbed passages by \textbf{56.4\%} (from 47.0\% down to 20.5\%), while preserving a 1.0~min (60~s) median detection latency.
+
+Paired passage-level bootstrap tests (300 resamples) confirm that SC-IF outperforms every baseline with $p < 0.001$:
+\begin{itemize}
+    \item $\Delta\text{PR-AUC}(\text{SC-IF} - \text{G-IF}) = +0.2309$, 95\% CI $[+0.1928, +0.2649]$ ($p < 0.001$);
+    \item $\Delta\text{PR-AUC}(\text{SC-IF} - \text{C-LSTM-AE}) = +0.0959$, 95\% CI $[+0.0718, +0.1202]$ ($p < 0.001$);
+    \item $\Delta\text{PR-AUC}(\text{SC-IF} - \text{GST}) = +0.3211$, 95\% CI $[+0.2829, +0.3570]$ ($p < 0.001$).
+\end{itemize}
+Notably, although C-LSTM-AE attains slightly higher recall (0.4421 vs.\ 0.4265) and event recall (57.74\% vs.\ 47.02\%), its lower precision (0.5744 vs.\ 0.6970) and higher clean-passage false-alarm rate (34.9\% vs.\ 20.5\%) place it significantly behind SC-IF in both F1 and PR-AUC.
+
+\begin{table*}[t]
+\centering
+\caption{Overall controlled perturbation benchmark results on held-out test vessels (83 clean + 168 perturbed passages; 32,917 windows) using frozen validation thresholds calibrated at a 2.5\% clean FPR budget.}
+\label{tab:test_overall}
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+\textbf{Model} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{PR-AUC} & \textbf{ROC-AUC} & \textbf{Clean Win. FPR (\%)} & \textbf{FA / Normal Passage} & \textbf{Event Rec. (\%)} & \textbf{Med. Lat. (min)} \\
+\midrule
+GST (Global Stat.) & 0.3793 & 0.2246 & 0.2821 & 0.3110 & 0.8345 & 2.89 & 0.4217 & 31.55 & 1.0 \\
+G-IF (Global IF) & 0.5244 & 0.3671 & 0.4319 & 0.4026 & 0.8836 & 3.00 & 0.4699 & 52.38 & 1.0 \\
+\textbf{SC-IF (Segment-Contextual IF)} & \textbf{0.6970} & 0.4265 & \textbf{0.5291} & \textbf{0.6343} & \textbf{0.9198} & \textbf{1.70} & \textbf{0.2048} & 47.02 & \textbf{1.0} \\
+C-LSTM-AE (Contextual LSTM-AE) & 0.5744 & \textbf{0.4421} & 0.4997 & 0.5377 & 0.9103 & 2.27 & 0.3494 & \textbf{57.74} & 1.0 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright\scriptsize
+Note: Bold entries indicate the best value in each column. Median latency $1.0\text{ min} = 60\text{ s}$. FA = false alarm; FPR = false-positive rate.
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/Figure_3.pdf}
+\caption{Controlled perturbation test evaluation across 41 held-out vessels: (a) Precision--Recall curves, (b) ROC curves, and (c) PR-AUC stratified by perturbation severity (mild, moderate, severe).}
+\label{fig:fig3}
+\end{figure*}
+
+\subsection{Disaggregation by Anomaly Type and Perturbation Severity}
+\label{sec:res_types}
+
+Disaggregating controlled test metrics by anomaly type and perturbation severity (Table~\ref{tab:test_breakdown} and Fig.~\ref{fig:fig4}) exposes distinct physical mechanisms behind each model's strengths and limitations:
+\begin{itemize}
+    \item \textbf{Unplanned Loitering:} SC-IF achieves near-perfect discrimination (PR-AUC 0.9888, F1 0.8535), outperforming G-IF by $+0.3749$ PR-AUC (0.6139) and C-LSTM-AE by $+0.1872$ PR-AUC (0.8016), because segment context cleanly separates abnormal stopping in active Z3--Z4 TSS lanes from routine slow-speed pilotage inside Z1--Z2.
+    \item \textbf{Route Deviation:} SC-IF improves PR-AUC by $+79.8\%$ over G-IF (0.2075 vs.\ 0.1154) and F1 by $+73.0\%$ (0.2048 vs.\ 0.1184), because segment-standardized directional cross-track error $z_{\text{route}}(s)$ scales lateral offsets relative to each zone's customary lane width.
+    \item \textbf{Outer-Zone Speed Drop:} SC-IF more than doubles G-IF's PR-AUC (0.1733 vs.\ 0.0796) and boosts F1 more than fivefold (0.1936 vs.\ 0.0357). C-LSTM-AE achieves the highest speed-drop F1 (0.2374) and PR-AUC (0.1872), reflecting the value of sequential temporal reconstruction across smooth deceleration profiles.
+    \item \textbf{Inner-Zone Overspeeding (Physical Boundary Condition):} On Z1--Z2 overspeeding, G-IF records higher F1 (0.2656 vs.\ 0.1425) and slightly higher PR-AUC (0.1746 vs.\ 0.1658) than pure SC-IF. Table~\ref{tab:seg_profiles} reveals the physical cause: outbound ships exiting San Pedro Bay accelerate rapidly across Z2, creating a wide legitimate local speed IQR of $2.58\text{ m/s}$ ($5.01\text{ kn}$; 95th percentile $5.81\text{ m/s}$ or $11.3\text{ kn}$). Dividing by this wide IQR attenuates moderate standardized residuals in SC-IF, whereas adding $+2.68\text{ m/s}$ ($+5.2\text{ kn}$) to a $3.86\text{ m/s}$ ($7.5\text{ kn}$) ship pushes its absolute speed past G-IF's global 99th percentile ($5.76\text{ m/s}$ or $11.2\text{ kn}$). Section~\ref{sec:res_ablation} directly tests and resolves this boundary condition via an explicit inner-zone speed cap.
+    \item \textbf{Severity Scaling:} SC-IF dominates every severity tier, achieving relative PR-AUC gains over G-IF of $+119.7\%$ on mild (0.4614 vs.\ 0.2100), $+103.2\%$ on moderate (0.5544 vs.\ 0.2728), and $+64.3\%$ on severe perturbations (0.6531 vs.\ 0.3974).
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\caption{Controlled test PR-AUC and F1-score disaggregated by anomaly type and perturbation severity.}
+\label{tab:test_breakdown}
+\footnotesize
+\begin{tabular}{llrrrrrrrr}
+\toprule
+ & & \multicolumn{4}{c}{\textbf{PR-AUC}} & \multicolumn{4}{c}{\textbf{F1-Score (Frozen Val Thr.)}} \\
+\cmidrule(lr){3-6} \cmidrule(lr){7-10}
+\textbf{Category} & \textbf{Subset} & \textbf{GST} & \textbf{G-IF} & \textbf{SC-IF} & \textbf{C-LSTM-AE} & \textbf{GST} & \textbf{G-IF} & \textbf{SC-IF} & \textbf{C-LSTM-AE} \\
+\midrule
+\multirow{4}{*}{Anomaly Type}
+ & Route Deviation & 0.0682 & 0.1154 & \textbf{0.2075} & 0.1687 & 0.0519 & 0.1184 & \textbf{0.2048} & 0.1444 \\
+ & Speed Drop (Z3--Z4) & 0.0530 & 0.0796 & 0.1733 & \textbf{0.1872} & 0.0000 & 0.0357 & 0.1936 & \textbf{0.2374} \\
+ & Inner Overspeed (Z1--Z2) & 0.0829 & 0.1746 & 0.1658 & \textbf{0.1809} & 0.0345 & \textbf{0.2656} & 0.1425 & 0.1866 \\
+ & Unplanned Loitering & 0.5899 & 0.6139 & \textbf{0.9888} & 0.8016 & 0.5698 & 0.6919 & \textbf{0.8535} & 0.7802 \\
+\midrule
+\multirow{3}{*}{Severity}
+ & Mild & 0.1712 & 0.2100 & \textbf{0.4614} & 0.3626 & --- & --- & --- & --- \\
+ & Moderate & 0.2070 & 0.2728 & \textbf{0.5544} & 0.4801 & --- & --- & --- & --- \\
+ & Severe & 0.2728 & 0.3974 & \textbf{0.6531} & 0.5601 & --- & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright\scriptsize
+Note: Bold entries mark the highest score per subset. Severity F1-scores are omitted (---) because each severity subset shares the same clean negative pool and frozen operating threshold.
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/Figure_4.pdf}
+\caption{Controlled test comparison by anomaly type and false-alarm burden: (a) PR-AUC per anomaly type, (b) F1-score at frozen validation thresholds, and (c) clean window FPR and normal-passage sustained false-alarm rates on unperturbed test trajectories.}
+\label{fig:fig4}
+\end{figure*}
+
+\subsection{Feature-Group Ablation, VSR Speed-Cap Extension, Multi-Seed Stability, and Runtime}
+\label{sec:res_ablation}
+
+To decompose SC-IF's performance gain and verify stability across random forest initializations, Table~\ref{tab:ablation} and Fig.~\ref{fig:fig5} evaluate five Isolation Forest variants across five independent random seeds ($\{42, 101, 202, 303, 404\}$) using identical tree hyperparameters. Three clear findings emerge:
+\begin{enumerate}
+    \item \textbf{Complementary Contributions of Route vs.\ Speed/Kinematic Context:} Adding directional route context alone (\texttt{SC-IF Route Only}) raises PR-AUC from $0.3988\pm 0.0067$ to $0.5112\pm 0.0036$ ($+0.1124$) and halves real-data Z1+Z2 false alarms from 51.2 to 25.2. Adding speed and kinematic context alone (\texttt{SC-IF Speed/Kin Only}) yields an even larger controlled PR-AUC jump to $0.6493\pm 0.0050$ and lowers Z1+Z2 alarms to 15.8. Combining \emph{both} (\texttt{SC-IF Full Context}) maximizes route-deviation PR-AUC (0.2200) while achieving the lowest real-data alarm burden of any variant: \textbf{30.4 total episodes} and only \textbf{4.0 Z1+Z2 episodes} ($-92.2\%$ vs.\ G-IF).
+    \item \textbf{Closing the Inner-Overspeeding Gap via an Explicit VSR Speed Cap:} Appending a single physically grounded feature representing speed excess above $4.89\text{ m/s}$ ($9.5\text{ kn}$) inside Z1--Z2 (\texttt{SC-IF + Inner VSR Cap}) directly resolves the Z2 outbound variance limitation identified in Section~\ref{sec:res_types}: inner-overspeeding PR-AUC rises by \textbf{+38.2\%} (from 0.1668 to 0.2305, surpassing G-IF's 0.1627 by $+41.7\%$), overall PR-AUC climbs to $0.6431\pm 0.0027$, and F1 increases to 0.5518, while keeping unseen-vessel real Z1+Z2 alarms low at 7.4 episodes.
+    \item \textbf{Tight Multi-Seed Stability and Sub-Millisecond VTS Latency:} Across five seeds, SC-IF exhibits minimal variance ($\text{SD}=0.0037$ in PR-AUC), trains on 41,781 windows in $\approx 0.65$~s on CPU, and scores each 5-minute window in $\approx 0.01$~ms---readily supporting real-time VTS monitoring across hundreds of concurrent vessels.
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{Five-seed feature-group ablation and inner VSR speed-cap extension on the identical Isolation Forest architecture ($T=250$, $\psi=512$), reporting controlled test performance, unseen-vessel real alarms, and CPU runtime.}
+\label{tab:ablation}
+\scriptsize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+\textbf{IF Variant (5 Seeds)} & \textbf{Dims} & \textbf{PR-AUC} & \textbf{F1} & \textbf{Route} & \textbf{Spd. Drop} & \textbf{In. Over.} & \textbf{Loiter.} & \textbf{Real Ep.} & \textbf{Real Z1+Z2} & \textbf{Train (s)} \\
+\midrule
+G-IF (Global Only) & 11 & $0.3988 \pm 0.0067$ & 0.4055 & 0.1243 & 0.0756 & 0.1627 & 0.6085 & 71.6 & 51.2 & 0.62 \\
+SC-IF (Route Context Only) & 12 & $0.5112 \pm 0.0036$ & 0.4784 & 0.1933 & 0.0882 & 0.1659 & 0.8926 & 53.8 & 25.2 & 0.63 \\
+SC-IF (Speed/Kin Only) & 11 & $\mathbf{0.6493 \pm 0.0050}$ & \textbf{0.5662} & 0.1808 & \textbf{0.1840} & \textbf{0.2313} & 0.9854 & 39.6 & 15.8 & 0.64 \\
+SC-IF (Full Context) & 13 & $0.6355 \pm 0.0037$ & 0.5402 & \textbf{0.2200} & 0.1749 & 0.1668 & \textbf{0.9896} & \textbf{30.4} & \textbf{4.0} & 0.66 \\
+\textbf{SC-IF + Inner VSR Cap} & 14 & $0.6431 \pm 0.0027$ & 0.5518 & 0.2177 & 0.1721 & 0.2305 & 0.9892 & 33.8 & 7.4 & 0.66 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright\scriptsize
+Note: Mean values over five random seeds ($\{42, 101, 202, 303, 404\}$) at $\alpha=2.5\%$. Per-type columns report PR-AUC; inference latency is $\approx 0.01\text{ ms/window}$ across all variants.
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/Figure_5.pdf}
+\caption{Five-seed controlled feature-group ablation on identical Isolation Forest: (a) overall controlled test PR-AUC (mean $\pm$ SD); (b) simultaneous reduction in unseen-vessel real-data alarms (total and Z1+Z2 episodes) alongside route-deviation and inner-overspeeding PR-AUC.}
+\label{fig:fig5}
+\end{figure*}
+
+\subsection{Operating-Point Calibration Sweep and Sliding-Window Length Sensitivity}
+\label{sec:res_sens}
+
+Practical VTS centers adjust alarm sensitivity according to traffic workload. Table~\ref{tab:fpr_sweep} and Fig.~\ref{fig:fig6}a--b evaluate all four models across three clean validation FPR calibration budgets: conservative ($\alpha=1.0\%$), balanced ($\alpha=2.5\%$), and high-sensitivity ($\alpha=5.0\%$). At every operating point, SC-IF dominates both F1 and false-alarm efficiency. Under conservative calibration ($\alpha=1.0\%$), SC-IF achieves \textbf{0.9203 precision} and \textbf{0.4787 F1} with just \textbf{0.31\% clean window FPR}, alarms only 6.0\% of clean test passages (versus 28.9\% for G-IF), generates only 10.2 real episodes per 100 unseen passages, and triggers \textbf{zero (0) inner-breakwater or pilot-zone false alarms} across all 157 unseen real passages. Conversely, at $\alpha=5.0\%$, G-IF floods operators with 107.0 sustained episodes per 100 passages (141 in Z1+Z2), whereas SC-IF maintains a manageable 43.9 episodes per 100 passages (25 in Z1+Z2) while boosting controlled F1 to 0.5531 and recall to 0.5715.
+
+Table~\ref{tab:win_sens} and Fig.~\ref{fig:fig6}c examine sliding-window duration $W \in \{3, 5, 7, 10\}$~min ($180$--$600$~s) on identical perturbed and real tracks. At short $W=3$~min ($180$~s), G-IF degrades sharply (PR-AUC 0.3053; 90 real episodes, 70 in Z1+Z2), whereas SC-IF already achieves PR-AUC 0.6187 ($+0.3134$ margin) and F1 0.5383. Increasing $W$ from 3 to 10~min steadily reduces real alarm episodes (37 to 25) while raising mean detection latency from 2.39~min (143~s) to 3.41~min (205~s). The chosen $W=5$~min (300~s) window sits at the operational Pareto knee, combining near-peak PR-AUC (0.6343), minimal Z1+Z2 alarms (4), and rapid response (median latency 1.0~min or 60~s; mean 2.73~min or 164~s).
+
+\begin{table*}[t]
+\centering
+\caption{Operating-point sensitivity across three frozen validation clean FPR calibration budgets ($\alpha \in \{1.0\%, 2.5\%, 5.0\%\}$) on both Controlled Test and Real Unseen-Vessel Future AIS.}
+\label{tab:fpr_sweep}
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{clrrrrrrrr}
+\toprule
+\textbf{Val $\alpha$ (\%)} & \textbf{Model} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{Clean FPR (\%)} & \textbf{FA / Pass.} & \textbf{Ev. Rec. (\%)} & \textbf{Real Ep./100} & \textbf{Real Z1+Z2} \\
+\midrule
+\multirow{4}{*}{1.0\%}
+ & GST & 0.5188 & 0.1821 & 0.2696 & 1.37 & 0.2651 & 23.21 & 18.5 & 25 \\
+ & G-IF & 0.5068 & 0.2007 & 0.2875 & 1.62 & 0.2892 & 25.00 & 17.8 & 25 \\
+ & \textbf{SC-IF} & \textbf{0.9203} & 0.3234 & \textbf{0.4787} & \textbf{0.31} & \textbf{0.0602} & 33.93 & \textbf{10.2} & \textbf{0} \\
+ & C-LSTM-AE & 0.7656 & \textbf{0.3284} & 0.4596 & 0.45 & 0.0964 & \textbf{41.07} & 17.8 & 2 \\
+\midrule
+\multirow{4}{*}{2.5\%}
+ & GST & 0.3793 & 0.2246 & 0.2821 & 2.89 & 0.4217 & 31.55 & 42.7 & 59 \\
+ & G-IF & 0.5244 & 0.3671 & 0.4319 & 3.00 & 0.4699 & 52.38 & 48.4 & 53 \\
+ & \textbf{SC-IF} & \textbf{0.6970} & 0.4265 & \textbf{0.5291} & \textbf{1.70} & \textbf{0.2048} & 47.02 & \textbf{19.7} & \textbf{4} \\
+ & C-LSTM-AE & 0.5744 & \textbf{0.4421} & 0.4997 & 2.27 & 0.3494 & \textbf{57.74} & 47.8 & 19 \\
+\midrule
+\multirow{4}{*}{5.0\%}
+ & GST & 0.3680 & 0.4129 & 0.3891 & 6.29 & 0.6386 & 53.57 & 90.4 & 125 \\
+ & G-IF & 0.4142 & 0.5192 & 0.4608 & 6.47 & 0.7108 & 69.64 & 107.0 & 141 \\
+ & \textbf{SC-IF} & \textbf{0.5359} & 0.5715 & \textbf{0.5531} & \textbf{4.53} & \textbf{0.4337} & 64.29 & \textbf{43.9} & \textbf{25} \\
+ & C-LSTM-AE & 0.4660 & \textbf{0.5867} & 0.5194 & 5.10 & 0.5181 & \textbf{73.81} & 75.2 & 40 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright\scriptsize
+Note: Thresholds are calibrated strictly on clean validation windows for each $\alpha$ and kept frozen during controlled testing and real-data evaluation.
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Sliding-window length sensitivity ($W \in \{3, 5, 7, 10\}$~min) comparing G-IF and SC-IF at frozen $\alpha=2.5\%$ clean validation calibration.}
+\label{tab:win_sens}
+\footnotesize
+\begin{tabular}{clrrrrrrrr}
+\toprule
+\textbf{$W$ (min)} & \textbf{Model} & \textbf{PR-AUC} & \textbf{ROC-AUC} & \textbf{F1} & \textbf{Clean FPR (\%)} & \textbf{FA / Pass.} & \textbf{Mean Lat. (min)} & \textbf{Real Ep.} & \textbf{Real Z1+Z2} \\
+\midrule
+\multirow{2}{*}{3} & G-IF & 0.3053 & 0.8588 & 0.3570 & 2.88 & 0.4940 & 2.09 & 90 & 70 \\
+ & \textbf{SC-IF} & \textbf{0.6187} & \textbf{0.9163} & \textbf{0.5383} & \textbf{1.78} & \textbf{0.2530} & 2.39 & \textbf{37} & \textbf{9} \\
+\midrule
+\multirow{2}{*}{5} & G-IF & 0.4026 & 0.8836 & 0.4319 & 3.00 & 0.4699 & 2.14 & 76 & 53 \\
+ & \textbf{SC-IF} & \textbf{0.6343} & \textbf{0.9198} & \textbf{0.5291} & \textbf{1.70} & \textbf{0.2048} & 2.73 & \textbf{31} & \textbf{4} \\
+\midrule
+\multirow{2}{*}{7} & G-IF & 0.4844 & 0.8926 & 0.4410 & 3.05 & 0.4337 & 2.60 & 69 & 50 \\
+ & \textbf{SC-IF} & \textbf{0.6438} & \textbf{0.9234} & \textbf{0.5246} & \textbf{1.94} & \textbf{0.1928} & 2.81 & \textbf{32} & \textbf{4} \\
+\midrule
+\multirow{2}{*}{10} & G-IF & 0.5067 & 0.9038 & 0.4589 & 3.19 & 0.3614 & 2.79 & 59 & 43 \\
+ & \textbf{SC-IF} & \textbf{0.6372} & \textbf{0.9232} & \textbf{0.5041} & \textbf{1.94} & \textbf{0.1687} & 3.41 & \textbf{25} & \textbf{4} \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright\scriptsize
+Note: Window durations correspond to $180$, $300$, $420$, and $600\text{ s}$ ($1\text{ min} = 60\text{ s}$).
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/Figure_6.pdf}
+\caption{Operational sensitivity analysis: (a) Controlled test F1 across validation FPR calibration budgets $\alpha \in \{1.0\%, 2.5\%, 5.0\%\}$; (b) Real-data Z1+Z2 inner/pilot alarm episodes vs.\ $\alpha$; (c) Sliding-window length $W \in \{3,5,7,10\}$~min ($180$--$600$~s) trade-off between PR-AUC and mean detection latency.}
+\label{fig:fig6}
+\end{figure*}
+
+\subsection{Real-Data Error Analysis on Unseen Vessels and Future Period}
+\label{sec:res_real}
+
+Applying all four frozen models ($\alpha=2.5\%$) to the 157 real, unperturbed passages executed by \textbf{79 completely unseen cargo vessels} during October 21--31, 2024 (22,116 windows) directly tests temporal and vessel generalization (Table~\ref{tab:real_error} and Fig.~\ref{fig:fig7}). Under identical Isolation Forest settings, G-IF generates \textbf{76 sustained alarm episodes} ($\ge 2$ consecutive minutes above threshold; 48.4 per 100 passages, alarming 36.9\% of unseen passages), with \textbf{53 episodes (69.7\%)} concentrated inside Z1 (Inner Breakwater, 29) and Z2 (Pilot Boarding, 24) and \textbf{27 episodes} attributable directly to routine pilot/gate deceleration.
+
+By contrast, SC-IF cuts total sustained alarm episodes by \textbf{59.2\%} (down to 31 episodes; 19.7 per 100 passages; 15.9\% of passages), collapses inner-breakwater and pilot-boarding (Z1+Z2) alarms by \textbf{92.5\%} (from 53 down to 4), and eliminates \textbf{96.3\%} of routine pilot-deceleration false alarms (from 27 down to 1). Across sharp-turn windows ($|\omega_t| \ge 15^\circ/\text{min}$ [$4.36\text{ mrad/s}$] within 1.0~km of normal fairways), SC-IF suppresses 132 false-alarm windows triggered by G-IF across 30 passages. Meanwhile, SC-IF focuses its alerts on genuine off-corridor/anchorage holding (17 episodes) and outer-zone kinematic events (15 episodes in Z4), while explicitly isolating 7 AIS-gap episodes ($>300$~s blackout) via the data-quality banner. Notably, C-LSTM-AE raises 75 sustained episodes (including 21 ``other'' reconstruction spikes in Z3--Z4), indicating higher sensitivity to benign temporal fluctuations on unseen vessels than tree-based SC-IF.
+
+\begin{table*}[t]
+\centering
+\caption{Real-data operational alarm frequency and cause attribution on 79 unseen cargo vessels (157 unperturbed passages, 22,116 windows) during October 21--31, 2024 at frozen $\alpha=2.5\%$ thresholds.}
+\label{tab:real_error}
+\footnotesize
+\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{lrrrrrrrrrrr}
+\toprule
+ & & & & \multicolumn{4}{c}{\textbf{Episodes by Zone}} & \multicolumn{4}{c}{\textbf{Attributed Cause (Episodes)}} \\
+\cmidrule(lr){5-8} \cmidrule(lr){9-12}
+\textbf{Model} & \textbf{Sust. Ep.} & \textbf{Ep./100 Pass.} & \textbf{Pass. Alarm (\%)} & \textbf{Z1} & \textbf{Z2} & \textbf{Z3} & \textbf{Z4} & \textbf{Pilot Decel.} & \textbf{Fairway Turn} & \textbf{AIS Gap} & \textbf{Off-Corr./Oth.} \\
+\midrule
+GST & 67 & 42.7 & 36.9 & 26 & 33 & 2 & 6 & 38 & 0 & 6 & 23 / 0 \\
+G-IF & 76 & 48.4 & 36.9 & 29 & 24 & 5 & 18 & 27 & 2 & 10 & 37 / 0 \\
+\textbf{SC-IF} & \textbf{31} & \textbf{19.7} & \textbf{15.9} & \textbf{2} & \textbf{2} & 12 & 15 & \textbf{1} & 4 & \textbf{7} & 17 / 2 \\
+C-LSTM-AE & 75 & 47.8 & 22.9 & 7 & 12 & 30 & 26 & 11 & 4 & 9 & 30 / 21 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright\scriptsize
+Note: Sustained episode = $\ge 2$ consecutive alarmed minutes ($\ge 120\text{ s}$). AIS Gap = episode overlapping raw inter-message gap $>300\text{ s}$.
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/Figure_7.pdf}
+\caption{Real-data error analysis on 79 unseen cargo vessels (157 passages, October 21--31, 2024): (a) sustained alarm episodes disaggregated by port-approach zone (Z1--Z4); (b) operational cause attribution demonstrating SC-IF's 96.3\% suppression of routine pilot/gate deceleration alarms.}
+\label{fig:fig7}
+\end{figure*}
+
+\subsection{Detailed Operational Case Studies on Unseen Vessels}
+\label{sec:res_cases}
+
+To ground aggregate alarm statistics in concrete maritime operations, Table~\ref{tab:cases} and Fig.~\ref{fig:fig8} examine four real passages executed by unseen cargo vessels during October 21--31, 2024:
+\begin{enumerate}
+    \item \textbf{Case 1 --- Routine Harbor Turn and Pilot Deceleration (\textit{HEROIC ACE}, MMSI 352915000, Passage 269):} Entering cleanly along the Southern TSS into Queen's Gate, the vessel slows below $1.03\text{ m/s}$ ($2.0\text{ kn}$) and executes a routine berth-alignment turn ($132.0^\circ/\text{min}$ [$38.4\text{ mrad/s}$] peak window ROT) during $t=145$--$165$~min. G-IF spikes to nearly $3\times$ its frozen threshold (12 false-alarm windows), whereas SC-IF recognizes normal Z1--Z2 kinematics and remains below $1.0$ throughout the passage (0 false alarms; Fig.~\ref{fig:fig8}a--b).
+    \item \textbf{Case 2 --- Pilot-Zone Deceleration Suppression (\textit{NAVIOS DOLPHIN}, MMSI 249077000, 228~m bulk carrier, Passage 67):} During an inbound 183.8~min (11,028~s) approach on October 21, G-IF raises 37 alarm windows across inner-zone deceleration and maneuvering, whereas SC-IF suppresses 86.5\% of those alerts (retaining only 5 windows during a localized lateral shift).
+    \item \textbf{Case 3 --- Sustained Off-Corridor Holding and Drift (\textit{SEASPAN EMERALD}, MMSI 477207700, 294~m container ship, Passage 750):} Over 478.2~min (28,692~s) on October 26, the vessel holds up to 9.80~km off the customary inbound TSS lanes in southwestern San Pedro Bay at $<0.51\text{ m/s}$ ($1.0\text{ kn}$). While G-IF drops back below threshold during most of the prolonged low-speed holding ($t=70$--$300$~min), SC-IF maintains a continuous alert ($>2.2\times$ threshold across 445/475 windows; Fig.~\ref{fig:fig8}c--d). Operationally, this reflects \emph{outer-anchorage holding or berth-queue delay}, not illegal conduct.
+    \item \textbf{Case 4 --- AIS Reception Gap Artifact (\textit{ONE BLUE JAY}, MMSI 431080000, 364~m container ship, Passage 682):} Following a textbook Western TSS inbound transit on October 30, an 18-minute AIS blackout (1,080~s; shaded band in Fig.~\ref{fig:fig8}e--f) creates a linear interpolation chord ($d_{\text{route}}=1.48$~km) and artificial speed dip. Both G-IF and SC-IF spike across 5 windows, but the explicit \texttt{ais\_gap\_max\_sec > 300 s} data-quality flag immediately marks the episode as a reception artifact rather than a vessel maneuver.
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{Quantitative summary of four illustrative unseen-vessel real AIS case studies from October 21--31, 2024.}
+\label{tab:cases}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llrrrrrrr}
+\toprule
+\textbf{Vessel (MMSI, Length)} & \textbf{Operational Phenomenon} & \textbf{Dur. (min)} & \textbf{SOG, m/s (kn)} & \textbf{Max $d_{\text{rt}}$ (km)} & \textbf{Max ROT} & \textbf{Max Gap} & \textbf{G-IF Win.} & \textbf{SC-IF Win.} \\
+\midrule
+\textit{HEROIC ACE} (352915000) & Routine inner-zone turn / pilot decel. & 171.0 & 0.62--5.50 (1.2--10.7) & 0.86 & $132.0^\circ$/min & 120~s & 12 & \textbf{0} \\
+\textit{NAVIOS DOLPHIN} (249077000, 228~m) & Inbound pilot-zone deceleration & 183.8 & 0.26--5.97 (0.5--11.6) & 5.73 & $116.0^\circ$/min & 441~s & 37 & \textbf{5} \\
+\textit{SEASPAN EMERALD} (477207700, 294~m) & Sustained off-corridor holding / drift & 478.2 & 0.26--5.56 (0.5--10.8) & 9.80 & $178.9^\circ$/min & 940~s & 104 & \textbf{445} \\
+\textit{ONE BLUE JAY} (431080000, 364~m) & 18-min AIS reception blackout artifact & 229.8 & 0.36--5.09 (0.7--9.9) & 1.48 & $17.1^\circ$/min & \textbf{1,080~s} & 5 & 5 (flagged) \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright\scriptsize
+Note: SI conversions: $1\text{ min} = 60\text{ s}$; $1\text{ kn} = 0.5144\text{ m/s}$; $1^\circ/\text{min} = 0.291\text{ mrad/s}$.
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/Figure_8.pdf}
+\caption{Three unseen-vessel real AIS case studies from October 21--31, 2024 (left: geographic trajectories with G-IF and SC-IF alarms; right: threshold-normalized anomaly scores vs.\ frozen threshold $=1.0$ and SOG in $\text{m/s}$): (a--b) Case 1, \textit{HEROIC ACE} routine inner-zone turn suppressed by SC-IF; (c--d) Case 3, \textit{SEASPAN EMERALD} sustained off-corridor holding cleanly tracked by SC-IF; (e--f) Case 4, \textit{ONE BLUE JAY} 18-minute (1,080~s) AIS reception gap artifact highlighted by the gap quality flag. Map lines delineate study areas and do not necessarily depict accepted national boundaries.}
+\label{fig:fig8}
+\end{figure*}
+
+%% =========================================================================
+%% SECTION 6: DISCUSSION, OPERATIONAL IMPLICATIONS, AND LIMITATIONS
+%% =========================================================================
+\section{Discussion, Operational Implications, and Limitations}
+\label{sec:discussion}
+
+\subsection{Domain Context Versus Architectural Complexity}
+\label{sec:disc_ctx}
+The controlled ablation confirms Hypothesis~$H_1$ across every experimental dimension. Holding the Isolation Forest detector strictly fixed, conditioning features on port-approach segments produced a $+0.2317$ PR-AUC gain ($p<0.001$) on controlled perturbations and reduced sustained real-data alarms on unseen vessels by 59.2\% (and inner/pilot-zone alarms by 92.5\%). Equally revealing is the comparison with C-LSTM-AE: despite modeling temporal sequences with recurrent neural layers on the exact same contextual features, C-LSTM-AE trailed SC-IF by $-0.0966$ PR-AUC ($p<0.001$) and triggered more than twice as many sustained real-data alarms (75 vs.\ 31). This reinforces a key engineering insight echoed in recent explainable maritime AI work \citep{skatrordam2025seauais}: in structured port approaches governed by TSS lanes, pilot zones, and speed regulations, \emph{physically grounded spatial-kinematic feature conditioning often contributes far more than deep architectural complexity}, while retaining sub-millisecond CPU inference and transparent residual diagnostics for watchstanders.
+
+\subsection{VTS Alarm Triage and Non-Criminalization of Statistical Anomalies}
+\label{sec:disc_vts}
+From a human-factors perspective, reducing alarm episodes from 48.4 to 19.7 per 100 passages (at $\alpha=2.5\%$)---and to 10.2 per 100 passages with zero inner-harbor false alarms at $\alpha=1.0\%$---directly mitigates operator fatigue in busy VTS centers \citep{li2020explorative}. Our error audit further supports a practical three-tier VTS alarm-triage workflow: (i) automatically annotate or suppress alerts overlapping \texttt{ais\_gap\_max\_sec > 300 s} as \emph{sensor/coverage artifacts} (Case~4); (ii) display the dominant segment residual ($z_{\text{route}}$, $z_{\text{loc,sog}}$, or $z_{\text{rot}}$) alongside the alert so watchstanders immediately see \emph{why} a score crossed threshold; and (iii) treat statistical alerts strictly as \emph{navigational attention cues}. Crucially, a kinematic anomaly in AIS data never automatically implies illegal activity, dark-fleet behavior, or a security threat---as illustrated by \textit{SEASPAN EMERALD} (Case~3), prolonged off-corridor holding routinely arises from port berth congestion or weather-induced anchorage delays. Likewise, controlled synthetic benchmark metrics quantify sensitivity to defined perturbations and must not be represented as verified incident detection accuracy.
+
+\subsection{Limitations and Future Work}
+\label{sec:disc_lim}
+Four limitations merit investigation in follow-up studies. First, this pilot study restricted training and evaluation to a single vessel class (Cargo 70--79) over one calendar month in San Pedro Bay; extending segment-conditioned models to tankers, passenger ferries, tugs, and multi-season traffic will test cross-class and seasonal generalization. Second, environmental forcing (wind, swell, and coastal currents) was not included; integrating metocean reanalysis fields could distinguish weather-driven speed losses from propulsion anomalies. Third, our ablation showed that pairing statistical segment residuals with an explicit inner-zone speed cap (\texttt{SC-IF + Inner VSR Cap}) improves inner-zone overspeeding PR-AUC by 38.2\%; finer along-track longitudinal profiling (e.g., 1.0~km bins along individual breakwater approaches) could further sharpen speed bounds in acceleration zones like Z2 Outbound. Fourth, formal adjudication of real-data alerts by licensed VTS officers and harbor pilots would provide operational precision estimates beyond automated cause attribution.
+
+%% =========================================================================
+%% SECTION 7: CONCLUSIONS
+%% =========================================================================
+\section{Conclusions}
+\label{sec:conclusions}
+
+This study isolated and quantified the contribution of port-approach navigation segment context to AIS-based maritime anomaly detection through a controlled Isolation Forest ablation in San Pedro Bay using October 2024 NOAA AccessAIS cargo vessel trajectories. By combining radial-velocity inbound/outbound classification with directional shipping-lane centerlines across four physical approach zones, the Segment-Contextual Isolation Forest (SC-IF) achieved a PR-AUC of 0.6343 and F1 of 0.5291 on held-out controlled perturbations---surpassing an identical Global Isolation Forest (G-IF) by $+0.2317$ PR-AUC ($p<0.001$), a Global Statistical Threshold by $+0.3233$, and a Contextual LSTM Autoencoder by $+0.0966$---while cutting normal-passage false alarms by 56.4\% with a 1.0~min (60~s) median detection latency. Five-seed feature-group ablations confirmed that route and kinematic context act synergistically, and adding an inner-zone VSR speed-cap feature raised overall PR-AUC to $0.6431\pm 0.0027$ while boosting inner-zone overspeeding PR-AUC by 38.2\%. Deployed with frozen validation thresholds on 157 real passages of 79 unseen cargo vessels in a subsequent period, SC-IF reduced sustained alarm episodes by 59.2\%, inner-breakwater and pilot-zone alarms by 92.5\% (and to zero at $\alpha=1.0\%$), and routine pilot-deceleration false alarms by 96.3\%. Paired with explicit AIS reception-gap flagging and strict separation of synthetic and real-data findings, the framework offers a lightweight, transparent, and low-false-alarm baseline for operational civilian VTS port-approach surveillance.
+
+\section*{CRediT authorship contribution statement}
+\textbf{Arda \c{C}anak\c{c}{\i}:} Conceptualization, Data curation, Formal analysis, Investigation, Methodology, Software, Validation, Visualization, Writing -- original draft, Writing -- review and editing.
+
+\section*{Declaration of competing interest}
+The author declares that there are no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+During the preparation of this work the author used generative AI-assisted coding and editorial tools to improve language clarity, formatting compliance, and script structuring. After using these tools, the author reviewed, verified, and edited all data analyses, figures, citations, and manuscript text as needed and takes full responsibility for the content of the published article.
+
+\section*{Data availability}
+The raw terrestrial AIS dataset analyzed in this study is publicly deposited and openly accessible through the NOAA MarineCadastre AccessAIS repository (\url{https://marinecadastre.gov/accessais/}; San Pedro Bay bounding box, October 1--31, 2024; \citealp{noaa2024accessais}). All Python preprocessing, directional corridor extraction, controlled perturbation, and evaluation scripts together with derived summary tables will be deposited in a public research repository with a persistent DOI link upon submission.
+
+\section*{Acknowledgments}
+The author gratefully acknowledges the National Oceanic and Atmospheric Administration (NOAA) Office for Coastal Management and the Bureau of Ocean Energy Management (BOEM) for maintaining open public access to the MarineCadastre AccessAIS historical vessel traffic archive.
+
+\bibliographystyle{elsarticle-harv}
+\bibliography{references}
+
+\end{document}
