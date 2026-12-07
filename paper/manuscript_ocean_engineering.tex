@@ -25,8 +25,12 @@
 
 \title{Isolating Port-Approach Spatial Context in AIS Anomaly Detection: A Leakage-Free Benchmarking Framework and Controlled Ablation in San Pedro Bay}
 
-\author[a]{Arda \c{C}anak\c{c}{\i}\corref{cor1}}
-\ead{Ardacanakci16@outlook.com}
+\author[a]{Cem {\"O}zkurt\corref{cor1}}
+\ead{cemozkurt@subu.edu.tr}
+\author[a]{Hakan \c{C}etino\u{g}lu}
+\author[a]{Ey{\"u}p Altu\u{g} Tun\c{c}}
+\author[a]{R{\"u}veyda Nur {\"O}zdemir}
+\author[a]{Arda \c{C}anak\c{c}{\i}}
 \cortext[cor1]{Corresponding author.}
 
 \affiliation[a]{organization={Department of Computer Engineering, Faculty of Technology, Sakarya Applied Sciences University},
@@ -623,22 +627,26 @@ Five external-validity boundaries guide follow-up work: (1)~\textbf{Scope and Mu
 Using October 2024 NOAA AccessAIS cargo trajectories in San Pedro Bay, we established a leakage-free benchmarking protocol that isolates port-approach contextual conditioning on an identical Isolation Forest. SC-IF raised pooled controlled PR-AUC from 0.4026 (G-IF) to 0.6343 ($+0.2317$) and non-loitering macro PR-AUC by $+47.9\%$ ($0.1232 \to 0.1822$), trading event recall (47.02\% vs.\ 52.38\%) for markedly higher precision (0.6970). Extended causal and statistical checks confirmed that pure-residual SC-IF without \texttt{c\_low\_speed\_outer} retains 97.0\% of the gain, remains significant on deduplicated negatives under $B=5{,}000$ MMSI block bootstrapping (non-loitering $\Delta=+0.1158$, $p=0.0002$) and 5-fold vessel-disjoint CV ($0.5499$ vs.\ $0.4071$), exploits complementary 8-segment and $k$-NN speed mechanisms, outperforms parameter-free SC-GST ($+0.0559$, $p=0.0002$), ties C-LSTM-AE on deduplicated negatives at $\approx 150\times$ faster CPU speed with half the real-data alert burden, and holds under \texttt{HDG}-ROT masking ($0.6469$ vs.\ $0.4124$, $-94.7\%$ Z1+Z2 alerts), $K\in\{3\text{--}8\}$, and causal trailing smoothing ($0.6337$, clean FPR $1.64\%$). Across 157 unlabeled passages from 79 unseen vessels, SC-IF cut nominal Z1+Z2 alerts by 92.5\% (84.0\% at matched clean test FPR while doubling controlled recall) with zero anchored (\texttt{nav\_status=1}) alerts, offering a lightweight, transparent baseline for strategic civilian VTS monitoring.
 
 \section*{CRediT authorship contribution statement}
-\textbf{Arda \c{C}anak\c{c}{\i}:} Conceptualization, Data curation, Formal analysis, Investigation, Methodology, Software, Validation, Visualization, Writing -- original draft, Writing -- review and editing.
+\textbf{Cem {\"O}zkurt:} Conceptualization, Methodology, Supervision, Project administration, Validation, Writing -- review and editing.
+\textbf{Hakan \c{C}etino\u{g}lu:} Investigation, Formal analysis, Validation, Writing -- review and editing.
+\textbf{Ey{\"u}p Altu\u{g} Tun\c{c}:} Data curation, Software, Validation, Writing -- review and editing.
+\textbf{R{\"u}veyda Nur {\"O}zdemir:} Investigation, Formal analysis, Visualization, Writing -- review and editing.
+\textbf{Arda \c{C}anak\c{c}{\i}:} Conceptualization, Data curation, Formal analysis, Methodology, Software, Validation, Visualization, Writing -- original draft, Writing -- review and editing.
 
 \section*{Declaration of competing interest}
-The author declares that there are no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
 
 \section*{Funding}
 This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
 
 \section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
-During the preparation of this work the author used large language model assistants (Google Gemini and Anthropic Claude) in order to improve English language clarity, LaTeX/Elsevier formatting compliance, bibliography verification, and analysis script structuring. After using these tools/services, the author reviewed and edited the content as needed and takes full responsibility for the content of the published article.
+During the preparation of this work the authors used large language model assistants (Google Gemini and Anthropic Claude) in order to improve English language clarity, LaTeX/Elsevier formatting compliance, bibliography verification, and analysis script structuring. After using these tools/services, the authors reviewed and edited the content as needed and take full responsibility for the content of the published article.
 
 \section*{Data availability}
-The raw terrestrial AIS dataset analyzed in this study is publicly deposited and openly accessible through the NOAA MarineCadastre AccessAIS repository (\url{https://marinecadastre.gov/accessais/}; San Pedro Bay bounding box, October 1--31, 2024; \citealp{noaa2024accessais}). All Python preprocessing, directional corridor extraction, controlled perturbation, figure generation, and evaluation scripts together with derived summary tables and configuration files, and Supplementary Tables~S1--S5 are publicly available at \url{https://github.com/ardacanakci16-web/Ocean_Engineering_AIS_Anomaly_Manuscript} (to be archived with a persistent Zenodo DOI upon acceptance).
+The raw terrestrial AIS dataset analyzed in this study is publicly deposited and openly accessible through the NOAA MarineCadastre AccessAIS repository (\url{https://marinecadastre.gov/accessais/}; San Pedro Bay bounding box, October 1--31, 2024; \citealp{noaa2024accessais}). All Python preprocessing, directional corridor extraction, controlled perturbation, figure generation, and evaluation scripts together with derived summary tables, configuration files, and Supplementary Tables~S1--S5 are publicly available at \url{https://github.com/ardacanakci16-web/Ocean_Engineering_AIS_Anomaly_Manuscript} (to be archived with a persistent Zenodo DOI upon acceptance).
 
 \section*{Acknowledgments}
-The author gratefully acknowledges the National Oceanic and Atmospheric Administration (NOAA) Office for Coastal Management and the Bureau of Ocean Energy Management (BOEM) for maintaining open public access to the MarineCadastre AccessAIS historical vessel traffic archive.
+The authors gratefully acknowledge the National Oceanic and Atmospheric Administration (NOAA) Office for Coastal Management and the Bureau of Ocean Energy Management (BOEM) for maintaining open public access to the MarineCadastre AccessAIS historical vessel traffic archive.
 
 \bibliographystyle{elsarticle-harv}
 \bibliography{references}

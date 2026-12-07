@@ -209,8 +209,8 @@ Ocean_Engineering_AIS_Anomaly_Manuscript/
 Bu çalışmayı, deney düzeneğini veya seyir kesimi bağlamlı anomali tespiti kodlarını araştırmalarınızda kullanırsanız lütfen aşağıdaki şekilde atıfta bulununuz:
 
 ```bibtex
-@misc{canakci2026aisportapproach,
-  author       = {{\c{C}}anak{\c{c}}{\i}, Arda},
+@misc{ozkurt2026aisportapproach,
+  author       = {{\"{O}}zkurt, Cem and {\c{C}}etino{\u{g}}lu, Hakan and Tun{\c{c}}, Ey{\"{u}}p Altu{\u{g}} and {\"{O}}zdemir, R{\"{u}}veyda Nur and {\c{C}}anak{\c{c}}{\i}, Arda},
   title        = {Isolating Port-Approach Spatial Context in AIS Anomaly Detection: A Leakage-Free Benchmarking Framework and Controlled Ablation in San Pedro Bay},
   year         = {2026},
   howpublished = {Manuscript prepared for \textit{Ocean Engineering} (Elsevier); Code and reproducible benchmark repository},
