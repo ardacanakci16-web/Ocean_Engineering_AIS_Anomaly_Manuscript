@@ -1,5 +1,5 @@
 model,total_ep,ep_in_anchorage_F,ep_in_anchorage_G,ep_with_nav_status_1,ep_inbound,ep_outbound,ep_lateral
-GST (Global Stat.),66,6,1,4,32,25,9
-G-IF (Global IF),72,8,2,5,39,22,11
-SC-IF (Segment-Contextual IF),32,4,1,0,20,5,7
-C-LSTM-AE (Contextual LSTM-AE),66,3,1,0,48,6,12
+GST (Global Stat.),49,5,1,4,26,18,5
+G-IF (Global IF),63,5,2,4,33,19,11
+SC-IF (Segment-Contextual IF),26,4,1,0,17,3,6
+C-LSTM-AE (Contextual LSTM-AE),91,4,1,1,63,14,14

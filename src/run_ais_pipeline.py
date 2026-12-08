@@ -46,8 +46,10 @@ SEED = 42
 np.random.seed(SEED)
 torch.manual_seed(SEED)
 
-CSV_PATH = "/home/arda/Masaüstü/DenizcilikVeriSeti/1495888.csv"
-OUT_DIR = "/home/arda/AIS-Port-Approach-Anomaly-OE/results"
+import platform
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+CSV_PATH = os.path.join(REPO_ROOT, "data", "1495888.csv")
+OUT_DIR = os.path.join(REPO_ROOT, "results")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 # San Pedro Bay Breakwater Gates: Angel's Gate (Port of LA) & Queen's Gate (Port of Long Beach)
@@ -253,11 +255,11 @@ def load_and_preprocess_ais():
             "nearest_raw_sec": nearest_gap,
         })
 
-    # Neighbor cargo traffic density within 3 km and +/- 2 min
+    # Neighbor cargo traffic density within 3 km and +/- 2 min (unit-safe across pandas 2.x/3.x)
     all_pts_list = []
     for tid, tr in resampled_tracks.items():
         sub = tr[["traj_id", "mmsi", "ts", "x_km", "y_km"]].copy()
-        sub["t_bin"] = (sub["ts"].astype("int64") // (120 * 10**9))
+        sub["t_bin"] = (sub["ts"].astype("datetime64[s]").astype("int64") // 120)
         all_pts_list.append(sub)
     all_pts = pd.concat(all_pts_list, ignore_index=True)
 
@@ -272,7 +274,7 @@ def load_and_preprocess_ais():
         pairs = tree.query_ball_point(xy, r=3.0)
         for k_i, nbrs in enumerate(pairs):
             my_mmsi = mmsis[k_i]
-            neighbor_counts[arr_idx[k_i]] = sum(1 for j in nbrs if mmsis[j] != my_mmsi)
+            neighbor_counts[arr_idx[k_i]] = len({int(mmsis[j]) for j in nbrs if mmsis[j] != my_mmsi})
 
     all_pts["neighbor_count"] = neighbor_counts
     for tid, grp in all_pts.groupby("traj_id"):
@@ -780,9 +782,9 @@ def inject_perturbation(tr_raw: pd.DataFrame, anomaly_type: str, severity: str, 
         sog[start_i:end_i] = np.maximum(0.4, drift_sog + rng.normal(0, 0.2, size=L))
         theta = np.linspace(0, 2.0 * np.pi, L)
         rad_km = {"mild": 0.25, "moderate": 0.35, "severe": 0.45}[severity]
-        x[start_i:end_i] = x[start_i] + rad_km * np.cos(theta)
+        x[start_i:end_i] = x[start_i] + rad_km * (np.cos(theta) - 1.0)
         y[start_i:end_i] = y[start_i] + rad_km * np.sin(theta)
-        df = df.iloc[: min(n, end_i + 5)].copy()
+        df = df.iloc[:end_i].copy()
         x = x[: len(df)]
         y = y[: len(df)]
         sog = sog[: len(df)]
@@ -870,9 +872,14 @@ def build_sequence_tensors(df_windows: pd.DataFrame, feat_cols, seq_len=5, scale
     return seqs, scaler
 
 
+LAST_LSTM_TIMING = {}
+
+
 def train_and_score_lstm_ae(df_train, df_val, df_test, df_future, feat_cols):
+    import time as _t
+    torch.manual_seed(SEED)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"  Training Contextual LSTM Autoencoder on {device}...")
+    print(f"  Training LSTM Autoencoder ({len(feat_cols)}d) on {device}...")
     X_tr_seq, scaler = build_sequence_tensors(df_train, feat_cols, seq_len=5, scaler=None)
     X_va_seq, _ = build_sequence_tensors(df_val, feat_cols, seq_len=5, scaler=scaler)
     X_te_seq, _ = build_sequence_tensors(df_test, feat_cols, seq_len=5, scaler=scaler)
@@ -882,6 +889,7 @@ def train_and_score_lstm_ae(df_train, df_val, df_test, df_future, feat_cols):
     opt = torch.optim.Adam(model.parameters(), lr=3e-3, weight_decay=1e-4)
     loss_fn = nn.MSELoss()
 
+    t_tr0 = _t.perf_counter()
     dl = DataLoader(TensorDataset(torch.from_numpy(X_tr_seq)), batch_size=256, shuffle=True)
     model.train()
     for _ in range(14):
@@ -891,6 +899,7 @@ def train_and_score_lstm_ae(df_train, df_val, df_test, df_future, feat_cols):
             loss = loss_fn(model(bx), bx)
             loss.backward()
             opt.step()
+    tr_sec = _t.perf_counter() - t_tr0
 
     def score_seq(X_seq):
         model.eval()
@@ -902,15 +911,26 @@ def train_and_score_lstm_ae(df_train, df_val, df_test, df_future, feat_cols):
                 scores.append(err)
         return np.concatenate(scores)
 
-    return score_seq(X_tr_seq), score_seq(X_va_seq), score_seq(X_te_seq), score_seq(X_fu_seq)
+    sc_tr = score_seq(X_tr_seq)
+    sc_va = score_seq(X_va_seq)
+    t_inf0 = _t.perf_counter()
+    sc_te = score_seq(X_te_seq)
+    inf_ms = 1000.0 * (_t.perf_counter() - t_inf0) / len(X_te_seq)
+    sc_fu = score_seq(X_fu_seq)
+    LAST_LSTM_TIMING.clear()
+    LAST_LSTM_TIMING.update({"train_sec": round(tr_sec, 4), "infer_ms_per_win": round(inf_ms, 5), "device": str(device)})
+    return sc_tr, sc_va, sc_te, sc_fu
 
 
 # ---------------------------------------------------------------------------
 # EVALUATION HELPERS
 # ---------------------------------------------------------------------------
 
-def select_val_threshold(scores_val, labels_val, target_fpr=0.025):
-    clean_scores = scores_val[labels_val == 0]
+def select_val_threshold(scores_val, labels_val, target_fpr=0.025, clean_mask=None):
+    if clean_mask is not None:
+        clean_scores = scores_val[np.asarray(clean_mask, dtype=bool)]
+    else:
+        clean_scores = scores_val[labels_val == 0]
     thr_fpr = float(np.percentile(clean_scores, 100.0 * (1.0 - target_fpr)))
     prec, rec, thrs = precision_recall_curve(labels_val, scores_val)
     f1s = 2 * prec[:-1] * rec[:-1] / np.maximum(prec[:-1] + rec[:-1], 1e-9)
@@ -1104,26 +1124,55 @@ def main():
     X_te_c = df_test[CONTEXT_FEATURES].to_numpy(dtype=np.float64)
     X_fu_c = df_future[CONTEXT_FEATURES].to_numpy(dtype=np.float64)
 
+    import time as _time
+    import sklearn as _sk
+    runtime_bench = {
+        "cpu_processor": platform.processor(),
+        "cpu_count": os.cpu_count(),
+        "torch_num_threads": int(torch.get_num_threads()),
+        "sklearn_version": _sk.__version__,
+        "pandas_version": pd.__version__,
+        "torch_version": torch.__version__,
+    }
+
+    t0 = _time.perf_counter()
     m_gst = GlobalStatThresholdModel().fit(X_tr_g)
+    gst_tr_s = _time.perf_counter() - t0
     df_val["score_GST"] = m_gst.score(X_va_g)
+    t0 = _time.perf_counter()
     df_test["score_GST"] = m_gst.score(X_te_g)
+    gst_inf_ms = 1000.0 * (_time.perf_counter() - t0) / len(X_te_g)
     df_future["score_GST"] = m_gst.score(X_fu_g)
+    runtime_bench["GST"] = {"train_sec": round(gst_tr_s, 4), "infer_ms_per_win": round(gst_inf_ms, 5)}
 
     if_params = dict(n_estimators=250, max_samples=512, contamination="auto", random_state=SEED, n_jobs=-1)
+    t0 = _time.perf_counter()
     m_gif = IsolationForest(**if_params).fit(X_tr_g)
+    gif_tr_s = _time.perf_counter() - t0
     df_val["score_G_IF"] = -m_gif.decision_function(X_va_g)
+    t0 = _time.perf_counter()
     df_test["score_G_IF"] = -m_gif.decision_function(X_te_g)
+    gif_inf_ms = 1000.0 * (_time.perf_counter() - t0) / len(X_te_g)
     df_future["score_G_IF"] = -m_gif.decision_function(X_fu_g)
+    runtime_bench["G-IF"] = {"train_sec": round(gif_tr_s, 4), "infer_ms_per_win": round(gif_inf_ms, 5)}
 
+    t0 = _time.perf_counter()
     m_scif = IsolationForest(**if_params).fit(X_tr_c)
+    scif_tr_s = _time.perf_counter() - t0
     df_val["score_SC_IF"] = -m_scif.decision_function(X_va_c)
+    t0 = _time.perf_counter()
     df_test["score_SC_IF"] = -m_scif.decision_function(X_te_c)
+    scif_inf_ms = 1000.0 * (_time.perf_counter() - t0) / len(X_te_c)
     df_future["score_SC_IF"] = -m_scif.decision_function(X_fu_c)
+    runtime_bench["SC-IF"] = {"train_sec": round(scif_tr_s, 4), "infer_ms_per_win": round(scif_inf_ms, 5)}
 
+    t0 = _time.perf_counter()
     _, va_ae, te_ae, fu_ae = train_and_score_lstm_ae(df_train, df_val, df_test, df_future, CONTEXT_FEATURES)
+    ae_total_s = _time.perf_counter() - t0
     df_val["score_C_LSTM_AE"] = va_ae
     df_test["score_C_LSTM_AE"] = te_ae
     df_future["score_C_LSTM_AE"] = fu_ae
+    runtime_bench["C-LSTM-AE"] = dict(LAST_LSTM_TIMING, total_train_and_score_sec=round(ae_total_s, 3))
 
     models_meta = [
         ("GST (Global Stat.)", "score_GST"),
@@ -1137,13 +1186,16 @@ def main():
     by_type_rows = []
     by_sev_rows = []
 
+    val_clean_mask = (df_val["anomaly_type"] == "normal").to_numpy()
+    dedup_test_mask = ((df_test["anomaly_type"] == "normal") | (df_test["label"] == 1)).to_numpy()
     for m_name, scol in models_meta:
-        thr_fpr, thr_f1 = select_val_threshold(df_val[scol].to_numpy(), df_val["label"].to_numpy(), target_fpr=0.025)
+        thr_fpr, thr_f1 = select_val_threshold(df_val[scol].to_numpy(), df_val["label"].to_numpy(), target_fpr=0.025, clean_mask=val_clean_mask)
         thresholds[m_name] = {"thr_fpr_2p5": thr_fpr, "thr_val_f1": thr_f1}
 
         res_all = evaluate_predictions(df_test, scol, thr_fpr, test_onsets)
         res_all["model"] = m_name
         res_all["threshold_used"] = round(thr_fpr, 4)
+        res_all["pr_auc_dedup"] = round(float(average_precision_score(df_test.loc[dedup_test_mask, "label"].to_numpy(), df_test.loc[dedup_test_mask, scol].to_numpy())), 4)
         overall_rows.append(res_all)
 
         for atype in ["route_deviation", "speed_drop", "inner_overspeed", "loitering"]:
@@ -1175,6 +1227,8 @@ def main():
     print(df_by_type.pivot(index="anomaly_type", columns="model", values="pr_auc").to_string())
     print("\n=== BREAKDOWN BY ANOMALY TYPE (F1) ===")
     print(df_by_type.pivot(index="anomaly_type", columns="model", values="f1").to_string())
+    print("\n=== BREAKDOWN BY ANOMALY TYPE (EVENT RECALL %) ===")
+    print(df_by_type.pivot(index="anomaly_type", columns="model", values="event_recall_pct").to_string())
     print("\n=== BREAKDOWN BY SEVERITY (PR-AUC) ===")
     print(df_by_sev.pivot(index="severity", columns="model", values="pr_auc").to_string())
 
@@ -1291,12 +1345,15 @@ def main():
 
     summary_out = {
         "audit": audit,
+        "runtime_bench": runtime_bench,
         "thresholds": thresholds,
         "cases": cases_info,
         "train_windows": int(len(df_train)),
         "val_windows": int(len(df_val)),
+        "val_clean_windows": int(val_clean_mask.sum()),
         "val_pos_windows": int(df_val["label"].sum()),
         "test_windows": int(len(df_test)),
+        "test_dedup_windows": int(dedup_test_mask.sum()),
         "test_pos_windows": int(df_test["label"].sum()),
         "future_unseen_windows": int(len(df_future)),
         "future_unseen_passages": int(df_future["sample_id"].nunique()),

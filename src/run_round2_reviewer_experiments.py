@@ -249,9 +249,9 @@ def mmsi_block_bootstrap(df_eval, score_a, score_b, B=5000, seed=42):
         valid += 1
     diffs = diffs[~np.isnan(diffs)]
     ci_lo, ci_hi = np.percentile(diffs, [2.5, 97.5])
-    # Exact Monte Carlo p-value (Phipson & Smyth 2010): (k + 1) / (B + 1)
+    # Exact Monte Carlo p-value (Phipson & Smyth 2010): one-sided (k+1)/(B+1), two-sided 2*(min(k_le, k_ge)+1)/(B+1)
     p_one = float((np.sum(diffs <= 0.0) + 1) / (len(diffs) + 1))
-    p_two = float(min(1.0, (2.0 * min(np.sum(diffs <= 0.0), np.sum(diffs >= 0.0)) + 1) / (len(diffs) + 1)))
+    p_two = float(min(1.0, 2.0 * (min(np.sum(diffs <= 0.0), np.sum(diffs >= 0.0)) + 1) / (len(diffs) + 1)))
     return {
         "pr_auc_a": round(pt_a, 4),
         "pr_auc_b": round(pt_b, 4),
@@ -437,7 +437,7 @@ def main():
                 sc_te = -mdl.decision_function(X_te)
                 sc_fu = -mdl.decision_function(X_fu)
 
-            thr, _ = rap.select_val_threshold(sc_va, df_val["label"].to_numpy(), target_fpr=0.025)
+            thr, _ = rap.select_val_threshold(sc_va, df_val["label"].to_numpy(), target_fpr=0.025, clean_mask=(df_val["anomaly_type"] == "normal").to_numpy())
             if sd == 42:
                 seed42_test_scores[vname] = sc_te
                 seed42_fut_scores[vname] = sc_fu
@@ -468,13 +468,13 @@ def main():
             "variant": vname,
             "n_features": len(fcols),
             "pr_auc_mean": round(float(np.mean(pr_l)), 4),
-            "pr_auc_std": round(float(np.std(pr_l)), 4),
+            "pr_auc_std": round(float(np.std(pr_l, ddof=1)) if len(pr_l) > 1 else 0.0, 4),
             "pr_auc_dedup_mean": round(float(np.mean(pr_dedup_l)), 4),
             "nl_macro_pr_auc": round(float(np.mean(nl_mac_l)), 4),
             "nl_pooled_pr_auc": round(float(np.mean(nl_pool_l)), 4),
             "nl_pooled_dedup_pr_auc": round(float(np.mean(nl_pool_dedup_l)), 4),
             "f1_mean": round(float(np.mean(f1_l)), 4),
-            "f1_std": round(float(np.std(f1_l)), 4),
+            "f1_std": round(float(np.std(f1_l, ddof=1)) if len(f1_l) > 1 else 0.0, 4),
             "roc_auc_mean": round(float(np.mean(roc_l)), 4),
             "fpr_pct_mean": round(float(np.mean(fpr_l)), 2),
             "route_pr_auc": round(float(np.mean(pt_dict["route_deviation"])), 4),
@@ -491,6 +491,94 @@ def main():
             f"| F1={row['f1_mean']:.4f} | FPR={row['fpr_pct_mean']:.2f}% | RealEp={row['real_ep_mean']:.1f} (Z12={row['real_z12_ep_mean']:.1f})"
         )
 
+    # Also evaluate G-LSTM-AE (Global 11d) and C-LSTM-AE (Contextual 13d) + Two-Head IF Fusion (Route + Speed/Kin Pure)
+    val_clean_m = (df_val["anomaly_type"] == "normal").to_numpy()
+    _, va_gae, te_gae, fu_gae = rap.train_and_score_lstm_ae(df_train, df_val, df_test, df_future, rap.GLOBAL_FEATURES)
+    thr_gae, _ = rap.select_val_threshold(va_gae, df_val["label"].to_numpy(), target_fpr=0.025, clean_mask=val_clean_m)
+    df_test_saved = pd.read_csv(os.path.join(RES_DIR, "test_windows_scored.csv"))
+    df_fut_saved = pd.read_csv(os.path.join(RES_DIR, "future_windows_scored.csv"))
+    sc_ae_test = df_test_saved["score_C_LSTM_AE"].to_numpy()
+    sc_ae_fut = df_fut_saved["score_C_LSTM_AE"].to_numpy()
+    thr_cae = new_sum["thresholds"]["C-LSTM-AE (Contextual LSTM-AE)"]["thr_fpr_2p5"]
+
+    for lstm_name, n_f, sc_t, sc_f, th in [
+        ("G-LSTM-AE (Global, 11d, s42)", len(rap.GLOBAL_FEATURES), te_gae, fu_gae, thr_gae),
+        ("C-LSTM-AE (Contextual, 13d, s42)", len(rap.CONTEXT_FEATURES), sc_ae_test, sc_ae_fut, thr_cae),
+    ]:
+        seed42_test_scores[lstm_name] = sc_t
+        df_tmp = df_test[["sample_id", "t_min", "label", "anomaly_type", "severity"]].copy()
+        df_tmp["sc"] = sc_t
+        m_all = rap.evaluate_predictions(df_tmp, "sc", th, test_onsets)
+        pr_d = float(average_precision_score(df_test_dedup["label"].to_numpy(), sc_t[dedup_mask]))
+        pt, nl_mac, nl_pool = eval_non_loitering_metrics(df_test, sc_t)
+        _, _, nl_pool_d = eval_non_loitering_metrics(df_test_dedup, sc_t[dedup_mask])
+        rr = count_real_episodes(df_future, sc_f, th)
+        row = {
+            "variant": lstm_name, "n_features": n_f,
+            "pr_auc_mean": m_all["pr_auc"], "pr_auc_std": 0.0,
+            "pr_auc_dedup_mean": round(pr_d, 4),
+            "nl_macro_pr_auc": round(nl_mac, 4), "nl_pooled_pr_auc": round(nl_pool, 4),
+            "nl_pooled_dedup_pr_auc": round(nl_pool_d, 4),
+            "f1_mean": m_all["f1"], "f1_std": 0.0,
+            "roc_auc_mean": m_all["roc_auc"], "fpr_pct_mean": m_all["fpr_window_pct"],
+            "route_pr_auc": round(pt["route_deviation"], 4), "speed_drop_pr_auc": round(pt["speed_drop"], 4),
+            "inner_overspeed_pr_auc": round(pt["inner_overspeed"], 4), "loitering_pr_auc": round(pt["loitering"], 4),
+            "real_ep_mean": float(rr["real_sustained_ep"]), "real_z12_ep_mean": float(rr["real_z12_ep"]),
+        }
+        decomp_rows.append(row)
+        print(f"  {lstm_name:32s} | PR={row['pr_auc_mean']:.4f} (dedup={row['pr_auc_dedup_mean']:.4f}) | NL-Pool={row['nl_pooled_pr_auc']:.4f} (dedup={row['nl_pooled_dedup_pr_auc']:.4f}) | F1={row['f1_mean']:.4f} | FPR={row['fpr_pct_mean']:.2f}% | RealEp={row['real_ep_mean']:.1f} (Z12={row['real_z12_ep_mean']:.1f})")
+
+    # Two-Head IF Fusion (Route Context Head + Speed/Kinematics Pure Head, max of train-clean z-scores)
+    ROUTE_HEAD = ["c_z_route_mean", "c_z_route_max", "c_z_cog_mean", "c_z_cog_max", "c_neighbor_mean"]
+    SPEED_HEAD = ["c_z_local_sog_mean", "c_z_local_sog_abs_mean", "c_z_local_sog_abs_max", "c_z_sog_seg_mean", "c_z_rot_mean", "c_z_rot_max", "c_z_acc_max", "c_neighbor_mean"]
+    pr_l, pr_dedup_l, f1_l, roc_l, fpr_l = [], [], [], [], []
+    nl_mac_l, nl_pool_l, nl_pool_dedup_l = [], [], []
+    pt_dict = {at: [] for at in ["route_deviation", "speed_drop", "inner_overspeed", "loitering"]}
+    ep_l, z12_l = [], []
+    for sd in SEEDS:
+        m_r = IsolationForest(random_state=sd, **IF_BASE).fit(df_train[ROUTE_HEAD].to_numpy(dtype=np.float64))
+        m_s = IsolationForest(random_state=sd, **IF_BASE).fit(df_train[SPEED_HEAD].to_numpy(dtype=np.float64))
+        def _zmax(df_x, mu_r, sd_r, mu_s, sd_s):
+            zr = (-m_r.decision_function(df_x[ROUTE_HEAD].to_numpy(dtype=np.float64)) - mu_r) / sd_r
+            zs = (-m_s.decision_function(df_x[SPEED_HEAD].to_numpy(dtype=np.float64)) - mu_s) / sd_s
+            return np.maximum(zr, zs)
+        tr_r = -m_r.decision_function(df_train[ROUTE_HEAD].to_numpy(dtype=np.float64))
+        tr_s = -m_s.decision_function(df_train[SPEED_HEAD].to_numpy(dtype=np.float64))
+        mu_r, sd_r = float(np.median(tr_r)), max(float(np.percentile(tr_r, 75) - np.percentile(tr_r, 25)) / 1.349, 1e-6)
+        mu_s, sd_s = float(np.median(tr_s)), max(float(np.percentile(tr_s, 75) - np.percentile(tr_s, 25)) / 1.349, 1e-6)
+        sc_va = _zmax(df_val, mu_r, sd_r, mu_s, sd_s)
+        sc_te = _zmax(df_test, mu_r, sd_r, mu_s, sd_s)
+        sc_fu = _zmax(df_future, mu_r, sd_r, mu_s, sd_s)
+        thr, _ = rap.select_val_threshold(sc_va, df_val["label"].to_numpy(), target_fpr=0.025, clean_mask=val_clean_m)
+        if sd == 42:
+            seed42_test_scores["SC-IF (Two-Head Pure, 12d)"] = sc_te
+        df_tmp = df_test[["sample_id", "t_min", "label", "anomaly_type", "severity"]].copy()
+        df_tmp["sc"] = sc_te
+        m_all = rap.evaluate_predictions(df_tmp, "sc", thr, test_onsets)
+        pr_l.append(m_all["pr_auc"]); f1_l.append(m_all["f1"]); roc_l.append(m_all["roc_auc"]); fpr_l.append(m_all["fpr_window_pct"])
+        pr_dedup_l.append(float(average_precision_score(df_test_dedup["label"].to_numpy(), sc_te[dedup_mask])))
+        pt, nl_mac, nl_pool = eval_non_loitering_metrics(df_test, sc_te)
+        for at in pt_dict: pt_dict[at].append(pt[at])
+        nl_mac_l.append(nl_mac); nl_pool_l.append(nl_pool)
+        _, _, nl_pool_d = eval_non_loitering_metrics(df_test_dedup, sc_te[dedup_mask])
+        nl_pool_dedup_l.append(nl_pool_d)
+        rr = count_real_episodes(df_future, sc_fu, thr)
+        ep_l.append(rr["real_sustained_ep"]); z12_l.append(rr["real_z12_ep"])
+    row_2h = {
+        "variant": "SC-IF (Two-Head Pure, 12d)", "n_features": 12,
+        "pr_auc_mean": round(float(np.mean(pr_l)), 4), "pr_auc_std": round(float(np.std(pr_l, ddof=1)), 4),
+        "pr_auc_dedup_mean": round(float(np.mean(pr_dedup_l)), 4),
+        "nl_macro_pr_auc": round(float(np.mean(nl_mac_l)), 4), "nl_pooled_pr_auc": round(float(np.mean(nl_pool_l)), 4),
+        "nl_pooled_dedup_pr_auc": round(float(np.mean(nl_pool_dedup_l)), 4),
+        "f1_mean": round(float(np.mean(f1_l)), 4), "f1_std": round(float(np.std(f1_l, ddof=1)), 4),
+        "roc_auc_mean": round(float(np.mean(roc_l)), 4), "fpr_pct_mean": round(float(np.mean(fpr_l)), 2),
+        "route_pr_auc": round(float(np.mean(pt_dict["route_deviation"])), 4), "speed_drop_pr_auc": round(float(np.mean(pt_dict["speed_drop"])), 4),
+        "inner_overspeed_pr_auc": round(float(np.mean(pt_dict["inner_overspeed"])), 4), "loitering_pr_auc": round(float(np.mean(pt_dict["loitering"])), 4),
+        "real_ep_mean": round(float(np.mean(ep_l)), 1), "real_z12_ep_mean": round(float(np.mean(z12_l)), 1),
+    }
+    decomp_rows.append(row_2h)
+    print(f"  {'SC-IF (Two-Head Pure, 12d)':32s} | PR={row_2h['pr_auc_mean']:.4f}±{row_2h['pr_auc_std']:.4f} (dedup={row_2h['pr_auc_dedup_mean']:.4f}) | NL-Pool={row_2h['nl_pooled_pr_auc']:.4f} (dedup={row_2h['nl_pooled_dedup_pr_auc']:.4f}) | F1={row_2h['f1_mean']:.4f} | FPR={row_2h['fpr_pct_mean']:.2f}% | RealEp={row_2h['real_ep_mean']:.1f} (Z12={row_2h['real_z12_ep_mean']:.1f})")
+
     df_decomp = pd.DataFrame(decomp_rows)
     df_decomp.to_csv(os.path.join(RES_DIR, "table_round2_causal_decomposition.csv"), index=False)
 
@@ -500,9 +588,8 @@ def main():
     print("\n" + "=" * 76)
     print("STAGE 2: B=5,000 MMSI-CLUSTERED BLOCK BOOTSTRAP (FULL & DEDUP NEGATIVES)")
     print("=" * 76)
-    df_test_saved = pd.read_csv(os.path.join(RES_DIR, "test_windows_scored.csv"))
-    sc_ae_test = df_test_saved["score_C_LSTM_AE"].to_numpy()
     seed42_test_scores["C-LSTM-AE"] = sc_ae_test
+    seed42_test_scores["G-LSTM-AE"] = te_gae
 
     boot_pairs = [
         ("SC-IF (Full Context, 13d)", "G-IF (Global Only, 11d)"),
@@ -514,6 +601,7 @@ def main():
         ("SC-GST (Pure Residual, 12d)", "GST (Global Stat.)"),
         ("SC-IF (Full Context, 13d)", "SC-GST (Full Context, 13d)"),
         ("SC-IF (Full Context, 13d)", "C-LSTM-AE"),
+        ("C-LSTM-AE", "G-LSTM-AE"),
     ]
     nl_mask_full = df_test["anomaly_type"].isin(["normal", "route_deviation", "speed_drop", "inner_overspeed"]).to_numpy()
     nl_mask_dedup = df_test_dedup["anomaly_type"].isin(["normal", "route_deviation", "speed_drop", "inner_overspeed"]).to_numpy()
@@ -535,7 +623,22 @@ def main():
             boot_rows.append(br)
             print(f"  [{scope_name:13s}] {ma} vs {mb}: dPR={br['delta']:+.4f} 95%CI=[{br['ci95_lo']:+.4f}, {br['ci95_hi']:+.4f}] p1={br['p_one_sided']:.5f}")
 
-    pd.DataFrame(boot_rows).to_csv(os.path.join(RES_DIR, "table_round2_mmsi_bootstrap_5000.csv"), index=False)
+    df_boot = pd.DataFrame(boot_rows)
+    # Holm-Bonferroni adjustment within each scope across all pairs
+    df_boot["p_two_holm"] = 1.0
+    for sc_name, grp in df_boot.groupby("scope"):
+        idxs = grp.index.to_numpy()
+        pvals = grp["p_two_sided"].to_numpy()
+        order = np.argsort(pvals)
+        m_tests = len(pvals)
+        adj = np.empty(m_tests)
+        running_max = 0.0
+        for rank, o_i in enumerate(order):
+            val = min(1.0, pvals[o_i] * (m_tests - rank))
+            running_max = max(running_max, val)
+            adj[o_i] = running_max
+        df_boot.loc[idxs, "p_two_holm"] = np.round(adj, 5)
+    df_boot.to_csv(os.path.join(RES_DIR, "table_round2_mmsi_bootstrap_5000.csv"), index=False)
 
     # =========================================================================
     # STAGE 3: 5-FOLD VESSEL-DISJOINT CROSS-VALIDATION (ALL 201 EARLY VESSELS)
@@ -586,7 +689,7 @@ def main():
             else:
                 m = IsolationForest(random_state=42, **IF_BASE).fit(X_tr_f)
                 sv, st = -m.decision_function(X_va_f), -m.decision_function(X_te_f)
-            thr, _ = rap.select_val_threshold(sv, f_df_va["label"].to_numpy(), target_fpr=0.025)
+            thr, _ = rap.select_val_threshold(sv, f_df_va["label"].to_numpy(), target_fpr=0.025, clean_mask=(f_df_va["anomaly_type"] == "normal").to_numpy())
             tmp = f_df_te[["sample_id", "t_min", "label", "anomaly_type", "severity"]].copy()
             tmp["sc"] = st
             ev = rap.evaluate_predictions(tmp, "sc", thr, f_onsets)
@@ -703,7 +806,7 @@ def main():
             sv = -m.decision_function(df_va_h[fcols].to_numpy(dtype=np.float64))
             st = -m.decision_function(df_te_h[fcols].to_numpy(dtype=np.float64))
             sf = -m.decision_function(df_fu_h[fcols].to_numpy(dtype=np.float64))
-            thr, _ = rap.select_val_threshold(sv, df_va_h["label"].to_numpy(), target_fpr=0.025)
+            thr, _ = rap.select_val_threshold(sv, df_va_h["label"].to_numpy(), target_fpr=0.025, clean_mask=(df_va_h["anomaly_type"] == "normal").to_numpy())
             tmp = df_te_h[["sample_id", "t_min", "label", "anomaly_type", "severity"]].copy()
             tmp["sc"] = st
             ev = rap.evaluate_predictions(tmp, "sc", thr, onsets_h)
@@ -711,7 +814,7 @@ def main():
             prs.append(ev["pr_auc"]); f1s.append(ev["f1"]); fprs.append(ev["fpr_window_pct"])
             eps.append(rr["real_sustained_ep"]); z12s.append(rr["real_z12_ep"])
         row = {
-            "model": mname, "pr_auc_mean": round(float(np.mean(prs)), 4), "pr_auc_std": round(float(np.std(prs)), 4),
+            "model": mname, "pr_auc_mean": round(float(np.mean(prs)), 4), "pr_auc_std": round(float(np.std(prs, ddof=1)), 4),
             "f1_mean": round(float(np.mean(f1s)), 4), "fpr_pct_mean": round(float(np.mean(fprs)), 2),
             "real_ep_mean": round(float(np.mean(eps)), 1), "real_z12_ep_mean": round(float(np.mean(z12s)), 1),
         }
@@ -808,7 +911,7 @@ def main():
             sv = -m.decision_function(va_k[rap.CONTEXT_FEATURES].to_numpy(dtype=np.float64))
             st = -m.decision_function(te_k[rap.CONTEXT_FEATURES].to_numpy(dtype=np.float64))
             sf = -m.decision_function(fu_k[rap.CONTEXT_FEATURES].to_numpy(dtype=np.float64))
-            thr, _ = rap.select_val_threshold(sv, va_k["label"].to_numpy(), target_fpr=0.025)
+            thr, _ = rap.select_val_threshold(sv, va_k["label"].to_numpy(), target_fpr=0.025, clean_mask=(va_k["anomaly_type"] == "normal").to_numpy())
             tmp = te_k[["sample_id", "t_min", "label", "anomaly_type", "severity"]].copy()
             tmp["sc"] = st
             ev = rap.evaluate_predictions(tmp, "sc", thr, ons_k)
@@ -820,7 +923,7 @@ def main():
             "n_fitted_lanes_inb": len(cm_k.centerlines[0]),
             "n_fitted_lanes_out": len(cm_k.centerlines[1]),
             "pr_auc_mean": round(float(np.mean(prs)), 4),
-            "pr_auc_std": round(float(np.std(prs)), 4),
+            "pr_auc_std": round(float(np.std(prs, ddof=1)), 4),
             "f1_mean": round(float(np.mean(f1s)), 4),
             "fpr_pct_mean": round(float(np.mean(fprs)), 2),
             "real_ep_mean": round(float(np.mean(eps)), 1),
@@ -849,16 +952,27 @@ def main():
             dr_dt = np.diff(d, prepend=d[0])
         return np.where(dr_dt <= 0.0, 0, 1)
 
+    # Also apply strictly causal backward finite differences to Eq. (2) COG on tracks in Stage 4E
+    causal_tracks = {}
+    for tid, tr in resampled_tracks.items():
+        tc = tr.copy()
+        dx_b = np.diff(tc["x_km"].to_numpy(), prepend=tc["x_km"].iloc[0])
+        dy_b = np.diff(tc["y_km"].to_numpy(), prepend=tc["y_km"].iloc[0])
+        if len(dx_b) > 1:
+            dx_b[0], dy_b[0] = dx_b[1], dy_b[1]
+        tc["cog"] = np.degrees(np.arctan2(dx_b, dy_b)) % 360.0
+        causal_tracks[tid] = tc
+
     rap.PortApproachContextModel._get_direction_bin = causal_dir_bin
-    cm_c = rap.PortApproachContextModel(n_lanes_per_dir=5, n_ctrl_pts=30).fit(train_tracks, passages_meta)
+    cm_c = rap.PortApproachContextModel(n_lanes_per_dir=5, n_ctrl_pts=30).fit({tid: causal_tracks[tid] for tid in train_ids}, passages_meta)
     tr_c = pd.concat([
-        rap.extract_windows_from_track(cm_c.enrich_track(resampled_tracks[tid], is_fit=False), 5, np.zeros(len(resampled_tracks[tid])), "normal", "none", f"{tid}_normal")
+        rap.extract_windows_from_track(cm_c.enrich_track(causal_tracks[tid], is_fit=False), 5, np.zeros(len(causal_tracks[tid])), "normal", "none", f"{tid}_normal")
         for tid in train_ids
     ], ignore_index=True)
-    va_c, _, _ = rap.build_perturbed_dataset(val_ids, resampled_tracks, cm_c, rng_seed=101)
-    te_c, ons_c, _ = rap.build_perturbed_dataset(test_ids, resampled_tracks, cm_c, rng_seed=202)
+    va_c, _, _ = rap.build_perturbed_dataset(val_ids, causal_tracks, cm_c, rng_seed=101)
+    te_c, ons_c, _ = rap.build_perturbed_dataset(test_ids, causal_tracks, cm_c, rng_seed=202)
     fu_c = pd.concat([
-        rap.extract_windows_from_track(cm_c.enrich_track(resampled_tracks[tid], is_fit=False), 5, np.zeros(len(resampled_tracks[tid])), "real_unseen", "none", f"{tid}_real")
+        rap.extract_windows_from_track(cm_c.enrich_track(causal_tracks[tid], is_fit=False), 5, np.zeros(len(causal_tracks[tid])), "real_unseen", "none", f"{tid}_real")
         for tid in future_unseen_ids
     ], ignore_index=True)
     prs_c, f1s_c, fprs_c, eps_c, z12s_c = [], [], [], [], []
@@ -867,7 +981,7 @@ def main():
         sv = -m.decision_function(va_c[rap.CONTEXT_FEATURES].to_numpy(dtype=np.float64))
         st = -m.decision_function(te_c[rap.CONTEXT_FEATURES].to_numpy(dtype=np.float64))
         sf = -m.decision_function(fu_c[rap.CONTEXT_FEATURES].to_numpy(dtype=np.float64))
-        thr, _ = rap.select_val_threshold(sv, va_c["label"].to_numpy(), target_fpr=0.025)
+        thr, _ = rap.select_val_threshold(sv, va_c["label"].to_numpy(), target_fpr=0.025, clean_mask=(va_c["anomaly_type"] == "normal").to_numpy())
         tmp = te_c[["sample_id", "t_min", "label", "anomaly_type", "severity"]].copy()
         tmp["sc"] = st
         ev = rap.evaluate_predictions(tmp, "sc", thr, ons_c)
@@ -878,7 +992,7 @@ def main():
 
     causal_summary = {
         "causal_trailing_pr_auc_mean": round(float(np.mean(prs_c)), 4),
-        "causal_trailing_pr_auc_std": round(float(np.std(prs_c)), 4),
+        "causal_trailing_pr_auc_std": round(float(np.std(prs_c, ddof=1)), 4),
         "causal_trailing_f1_mean": round(float(np.mean(f1s_c)), 4),
         "causal_trailing_fpr_pct_mean": round(float(np.mean(fprs_c)), 2),
         "causal_trailing_real_ep_mean": round(float(np.mean(eps_c)), 1),

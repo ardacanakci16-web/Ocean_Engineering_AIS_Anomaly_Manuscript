@@ -1,26 +1,26 @@
 variant,seed,pr_auc,f1,roc_auc,fpr_pct,real_ep,train_s,infer_ms_per_win
-G-IF (Global Features Only),42,0.4026,0.4319,0.8836,3.0,76,0.43,0.0051
-G-IF (Global Features Only),101,0.3963,0.4161,0.8793,2.88,66,0.4,0.005
-G-IF (Global Features Only),202,0.401,0.4301,0.8816,2.95,80,0.407,0.005
-G-IF (Global Features Only),303,0.4068,0.3879,0.8838,2.72,70,0.417,0.0049
-G-IF (Global Features Only),404,0.3872,0.3613,0.8754,2.72,66,0.42,0.0049
-SC-IF (Route Context Only),42,0.5121,0.4843,0.8916,2.23,53,0.415,0.0049
-SC-IF (Route Context Only),101,0.5057,0.4647,0.8902,2.04,52,0.419,0.0048
-SC-IF (Route Context Only),202,0.5148,0.4772,0.8917,2.47,53,0.435,0.0048
-SC-IF (Route Context Only),303,0.5149,0.4753,0.8886,2.09,57,0.446,0.0049
-SC-IF (Route Context Only),404,0.5084,0.4904,0.8912,2.31,54,0.445,0.005
-SC-IF (Speed & Kinematic Context Only),42,0.6536,0.5632,0.9249,2.48,40,0.47,0.0051
-SC-IF (Speed & Kinematic Context Only),101,0.6448,0.5699,0.9254,2.27,41,0.418,0.0051
-SC-IF (Speed & Kinematic Context Only),202,0.6423,0.5638,0.9262,2.22,37,0.435,0.0049
-SC-IF (Speed & Kinematic Context Only),303,0.6551,0.5656,0.9265,2.45,41,0.431,0.0049
-SC-IF (Speed & Kinematic Context Only),404,0.6509,0.5683,0.9237,2.31,39,0.423,0.0049
-SC-IF (Full Segment Context),42,0.6343,0.5291,0.9198,1.7,31,0.45,0.0048
-SC-IF (Full Segment Context),101,0.636,0.5432,0.9168,1.84,30,0.426,0.0048
-SC-IF (Full Segment Context),202,0.6423,0.5521,0.9135,1.65,31,0.455,0.0049
-SC-IF (Full Segment Context),303,0.6316,0.5336,0.9129,1.68,29,0.418,0.0048
-SC-IF (Full Segment Context),404,0.6335,0.5429,0.9152,1.76,31,0.458,0.0049
-SC-IF + Inner VSR Speed-Cap,42,0.6436,0.5508,0.9178,2.92,42,0.416,0.0047
-SC-IF + Inner VSR Speed-Cap,101,0.6468,0.5628,0.9157,2.49,33,0.422,0.0048
-SC-IF + Inner VSR Speed-Cap,202,0.6435,0.5516,0.9164,2.51,29,0.436,0.0047
-SC-IF + Inner VSR Speed-Cap,303,0.6434,0.5542,0.9157,2.54,34,0.426,0.0049
-SC-IF + Inner VSR Speed-Cap,404,0.6384,0.5395,0.9138,2.41,31,0.44,0.0049
+G-IF (Global Features Only),42,0.3655,0.3589,0.8792,2.65,63,0.499,0.0064
+G-IF (Global Features Only),101,0.3616,0.3341,0.8747,2.31,58,0.497,0.0065
+G-IF (Global Features Only),202,0.3641,0.3147,0.8768,2.44,56,0.503,0.0068
+G-IF (Global Features Only),303,0.3634,0.2935,0.88,2.39,55,0.558,0.0063
+G-IF (Global Features Only),404,0.3488,0.2567,0.8709,2.06,53,0.472,0.0062
+SC-IF (Route Context Only),42,0.4838,0.4451,0.8875,1.9,50,0.476,0.0062
+SC-IF (Route Context Only),101,0.4775,0.4211,0.887,1.74,45,0.48,0.0062
+SC-IF (Route Context Only),202,0.4821,0.43,0.8875,1.99,46,0.476,0.0064
+SC-IF (Route Context Only),303,0.4829,0.4311,0.8845,1.82,47,0.487,0.0061
+SC-IF (Route Context Only),404,0.4777,0.4461,0.8869,1.96,42,0.537,0.0063
+SC-IF (Speed & Kinematic Context Only),42,0.632,0.5388,0.9233,1.69,32,0.502,0.0065
+SC-IF (Speed & Kinematic Context Only),101,0.6238,0.5153,0.9235,1.57,28,0.469,0.0063
+SC-IF (Speed & Kinematic Context Only),202,0.6213,0.5199,0.9241,1.44,28,0.448,0.0063
+SC-IF (Speed & Kinematic Context Only),303,0.632,0.5339,0.9237,1.6,30,0.457,0.0063
+SC-IF (Speed & Kinematic Context Only),404,0.6275,0.5211,0.9209,1.34,26,0.478,0.0062
+SC-IF (Full Segment Context),42,0.6104,0.4896,0.9168,1.2,26,0.469,0.0061
+SC-IF (Full Segment Context),101,0.614,0.5145,0.9138,1.25,27,0.482,0.0064
+SC-IF (Full Segment Context),202,0.6202,0.5197,0.911,1.2,28,0.487,0.0061
+SC-IF (Full Segment Context),303,0.6067,0.4931,0.9097,1.16,26,0.479,0.0064
+SC-IF (Full Segment Context),404,0.6093,0.5044,0.9121,1.28,29,0.585,0.0061
+SC-IF + Inner VSR Speed-Cap,42,0.6207,0.5197,0.9145,2.1,28,0.474,0.0062
+SC-IF + Inner VSR Speed-Cap,101,0.6237,0.5241,0.9125,1.81,33,0.486,0.0061
+SC-IF + Inner VSR Speed-Cap,202,0.6188,0.5157,0.9127,1.57,29,0.479,0.0062
+SC-IF + Inner VSR Speed-Cap,303,0.6223,0.5256,0.9134,1.92,27,0.466,0.0062
+SC-IF + Inner VSR Speed-Cap,404,0.6145,0.5081,0.9105,1.85,28,0.491,0.0059

@@ -29,10 +29,11 @@ from sklearn.metrics import average_precision_score, roc_auc_score, precision_sc
 
 warnings.filterwarnings("ignore")
 
-sys.path.append("/home/arda/AIS-Port-Approach-Anomaly-OE/src")
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "src"))
 import run_ais_pipeline as rap
 
-OUT_DIR = "/home/arda/AIS-Port-Approach-Anomaly-OE/results"
+OUT_DIR = os.path.join(REPO_ROOT, "results")
 
 
 def eval_scores_summary(df_eval, scores, thr, onset_map):
@@ -162,7 +163,7 @@ def main():
             sc_va = -mdl.decision_function(X_va)
             sc_fu = -mdl.decision_function(X_fu)
 
-            thr, _ = rap.select_val_threshold(sc_va, df_val["label"].to_numpy(), target_fpr=0.025)
+            thr, _ = rap.select_val_threshold(sc_va, df_val["label"].to_numpy(), target_fpr=0.025, clean_mask=(df_val["anomaly_type"] == "normal").to_numpy())
             m_all = eval_scores_summary(df_test, sc_te, thr, test_onsets)
             pr_list.append(m_all["pr_auc"])
             f1_list.append(m_all["f1"])
@@ -195,9 +196,9 @@ def main():
             "variant": cname,
             "n_features": len(fcols),
             "pr_auc_mean": round(float(np.mean(pr_list)), 4),
-            "pr_auc_std": round(float(np.std(pr_list)), 4),
+            "pr_auc_std": round(float(np.std(pr_list, ddof=1)), 4),
             "f1_mean": round(float(np.mean(f1_list)), 4),
-            "f1_std": round(float(np.std(f1_list)), 4),
+            "f1_std": round(float(np.std(f1_list, ddof=1)), 4),
             "roc_auc_mean": round(float(np.mean(roc_list)), 4),
             "fpr_pct_mean": round(float(np.mean(fpr_list)), 2),
             "route_pr_auc": round(float(np.mean(route_pr_list)), 4),
@@ -252,7 +253,7 @@ def main():
     fpr_rows = []
     for alpha in [0.01, 0.025, 0.05]:
         for mname in ["GST", "G-IF", "SC-IF", "C-LSTM-AE"]:
-            thr, _ = rap.select_val_threshold(val_scores_map[mname], df_val["label"].to_numpy(), target_fpr=alpha)
+            thr, _ = rap.select_val_threshold(val_scores_map[mname], df_val["label"].to_numpy(), target_fpr=alpha, clean_mask=(df_val["anomaly_type"] == "normal").to_numpy())
             res_t = eval_scores_summary(df_test_saved, test_scores_map[mname], thr, test_onsets)
             res_r = count_real_episodes(df_fut_saved, fut_scores_map[mname], thr)
             fpr_rows.append({
@@ -325,7 +326,7 @@ def main():
             sc_va = -mdl.decision_function(va_w[fcols].to_numpy(dtype=np.float64))
             sc_te = -mdl.decision_function(te_w[fcols].to_numpy(dtype=np.float64))
             sc_fu = -mdl.decision_function(fu_w[fcols].to_numpy(dtype=np.float64))
-            thr, _ = rap.select_val_threshold(sc_va, va_w["label"].to_numpy(), target_fpr=0.025)
+            thr, _ = rap.select_val_threshold(sc_va, va_w["label"].to_numpy(), target_fpr=0.025, clean_mask=(va_w["anomaly_type"] == "normal").to_numpy())
             rt = eval_scores_summary(te_w, sc_te, thr, test_onsets_w)
             rr = count_real_episodes(fu_w, sc_fu, thr)
             win_rows.append({

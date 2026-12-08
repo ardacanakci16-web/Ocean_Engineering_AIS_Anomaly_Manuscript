@@ -1,7 +1,7 @@
 {
   "audit": {
-    "total_raw_rows": 4449920,
-    "total_unique_vessels": 1605,
+    "total_raw_rows": 4489590,
+    "total_unique_vessels": 1632,
     "date_min": "2024-10-01 00:00:00",
     "date_max": "2024-10-31 23:59:59",
     "lat_min": 33.45,
@@ -18,8 +18,8 @@
     "cargo_underway_vessels": 284,
     "raw_gaps_gt_5min": 1338,
     "raw_gaps_gt_20min": 834,
-    "raw_jumps_gt_5km": 397,
-    "total_raw_segments": 1248,
+    "raw_jumps_gt_5km": 399,
+    "total_raw_segments": 1250,
     "valid_passages": 651,
     "valid_passage_vessels": 280,
     "inbound_passages": 307,
@@ -61,22 +61,48 @@
       }
     }
   },
+  "runtime_bench": {
+    "cpu_processor": "Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",
+    "cpu_count": 12,
+    "torch_num_threads": 8,
+    "sklearn_version": "1.9.1",
+    "pandas_version": "3.1.2",
+    "torch_version": "2.15.0+cpu",
+    "GST": {
+      "train_sec": 0.0143,
+      "infer_ms_per_win": 0.00016
+    },
+    "G-IF": {
+      "train_sec": 0.9938,
+      "infer_ms_per_win": 0.00714
+    },
+    "SC-IF": {
+      "train_sec": 0.9529,
+      "infer_ms_per_win": 0.00821
+    },
+    "C-LSTM-AE": {
+      "train_sec": 12.0596,
+      "infer_ms_per_win": 0.00352,
+      "device": "cpu",
+      "total_train_and_score_sec": 16.027
+    }
+  },
   "thresholds": {
     "GST (Global Stat.)": {
-      "thr_fpr_2p5": 8.698848980679127,
-      "thr_val_f1": 6.66566664013488
+      "thr_fpr_2p5": 8.886900312867587,
+      "thr_val_f1": 6.665715538782677
     },
     "G-IF (Global IF)": {
-      "thr_fpr_2p5": 0.07670375981931055,
-      "thr_val_f1": 0.026706233524206868
+      "thr_fpr_2p5": 0.08758821926738068,
+      "thr_val_f1": 0.025249169058017218
     },
     "SC-IF (Segment-Contextual IF)": {
-      "thr_fpr_2p5": 0.10978031967825813,
-      "thr_val_f1": 0.04029967425500214
+      "thr_fpr_2p5": 0.12976991553402087,
+      "thr_val_f1": 0.037547104383971686
     },
     "C-LSTM-AE (Contextual LSTM-AE)": {
-      "thr_fpr_2p5": 1.0029061913490285,
-      "thr_val_f1": 0.549068808555603
+      "thr_fpr_2p5": 0.7550395727157593,
+      "thr_val_f1": 0.5148733854293823
     }
   },
   "cases": [
@@ -94,11 +120,13 @@
     ]
   ],
   "train_windows": 41781,
-  "val_windows": 30709,
-  "val_pos_windows": 2417,
-  "test_windows": 32917,
-  "test_pos_windows": 2427,
-  "future_unseen_windows": 22116,
+  "val_windows": 30510,
+  "val_clean_windows": 7713,
+  "val_pos_windows": 2294,
+  "test_windows": 32713,
+  "test_dedup_windows": 12809,
+  "test_pos_windows": 2303,
+  "future_unseen_windows": 22108,
   "future_unseen_passages": 157,
   "future_unseen_vessels": 79
 }
