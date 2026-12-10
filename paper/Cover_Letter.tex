@@ -1,0 +1,59 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,urlcolor=blue!60!black}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\pagestyle{empty}
+
+\begin{document}
+
+\textbf{Department of Data Science and Analytics}\\
+Faculty of Computer and Information Sciences, Sakarya University\\
+Sakarya, 54187, T{\"u}rkiye\\
+Email: cemozkurt@sakarya.edu.tr
+
+\vspace{0.5em}
+December 10, 2026
+
+\vspace{0.5em}
+\textbf{To the Editor-in-Chief,}\\
+\textit{Ocean Engineering} (Elsevier)
+
+\vspace{0.5em}
+Dear Editor-in-Chief,
+
+We are pleased to submit our original research manuscript entitled ``Isolating Port-Approach Spatial Context in AIS Anomaly Detection: A Leakage-Free Benchmarking Framework and Controlled Ablation in San Pedro Bay'' by Cem {\"O}zkurt, Hakan \c{C}etino\u{g}lu, Ey{\"u}p Altu\u{g} Tun\c{c}, R{\"u}veyda Nur {\"O}zdemir, and Arda \c{C}anak\c{c}{\i} for consideration for publication as a full-length Research Paper in \textit{Ocean Engineering}.
+
+Practical adoption of Automatic Identification System (AIS) anomaly detection within Vessel Traffic Services (VTS) remains limited by high nuisance-alarm rates in confined port approaches, where routine pilot deceleration and harbor-entrance turns differ sharply from open-ocean cruising. Prior maritime studies seldom isolate the incremental contribution of port-approach spatial context on a strictly fixed detector architecture under vessel-disjoint validation, or separate AIS reception-gap artifacts from genuine vessel maneuvers. In this study, we introduce a leakage-free benchmarking framework on October 2024 NOAA AccessAIS Class~A cargo trajectories in San Pedro Bay (651 passages, 280 vessels). By learning radial-velocity inbound/outbound segments, directional lane centerlines, and local speed norms exclusively on training vessels---and freezing alarm thresholds strictly on unperturbed clean validation windows---we isolate the effect of port-approach conditioning across statistical thresholds, identical Isolation Forests (including a two-head pure-residual decomposition), and recurrent LSTM autoencoders.
+
+Our results demonstrate that spatial contextual conditioning significantly improves discrimination across all three detector families (two-sided Holm-adjusted $p = 0.0040$ under 5,000-replicate vessel-clustered block bootstrapping), raising Isolation Forest Precision--Recall area under the curve from 0.37 to 0.61 while halving clean false-positive rates, and reducing inner-harbor and pilot-zone alerts on 79 unseen future vessels by roughly 90\% with zero alerts on vessels reporting anchored navigational status. Throughout the manuscript, we strictly separate controlled synthetic sensitivity probes from unlabeled prospective operational auditing, transparently document single-head recall trade-offs and cohort-level congestion drift, and translate our findings into a non-audible VTS Caution/Advisory workflow paired with non-suppressing AIS gap badges. Because this work directly bridges harbor engineering, maritime safety, and intelligent VTS monitoring, we believe it is an excellent fit for the readership of \textit{Ocean Engineering}.
+
+A companion Supplementary Material document (Tables~S1--S5) accompanies this submission, and all preprocessing, modeling, figure-generation, and evaluation scripts along with derived summary tables are openly archived at \url{https://github.com/ardacanakci16-web/Ocean_Engineering_AIS_Anomaly_Manuscript}.
+
+We confirm that this manuscript is original, has not been published previously, and is not currently under consideration for publication elsewhere. All five authors have reviewed and approved the final version of the manuscript and agree to its submission to \textit{Ocean Engineering}. The authors declare no competing financial or personal interests, report no external funding for this work, and have transparently disclosed the use of generative AI tools strictly for language refinement, formatting, and script structuring in the dedicated declaration section in accordance with Elsevier policy.
+
+Thank you very much for your time and consideration. We look forward to hearing from you.
+
+\vspace{0.8em}
+Sincerely,
+
+\vspace{1.2em}
+\textbf{Dr.\ Cem {\"O}zkurt} (Corresponding Author)\\
+Department of Data Science and Analytics\\
+Faculty of Computer and Information Sciences, Sakarya University\\
+Sakarya, 54187, T{\"u}rkiye\\
+Email: cemozkurt@sakarya.edu.tr
+
+\vspace{0.6em}
+\textit{On behalf of all co-authors:}\\
+Hakan \c{C}etino\u{g}lu (Istanbul Arel University)\\
+Ey{\"u}p Altu\u{g} Tun\c{c} (Sakarya University)\\
+R{\"u}veyda Nur {\"O}zdemir (Sakarya University of Applied Sciences)\\
+Arda \c{C}anak\c{c}{\i} (Sakarya University of Applied Sciences)
+
+\end{document}
