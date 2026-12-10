@@ -49,7 +49,7 @@
 \cortext[cor1]{Corresponding author}
 
 \begin{abstract}
-This Supplementary Material provides five companion reference tables from the single locked canonical pipeline supporting the main manuscript: (i)~exact mathematical definitions of the global and segment-contextual sliding-window feature spaces (Table~\ref{tab:s_features}), (ii)~sliding-window length sensitivity across $W \in \{3, 5, 7, 10\}$~min (Table~\ref{tab:s_win}), (iii)~maritime preprocessing and architectural robustness checks including true-heading (\texttt{HDG}) turn-rate masking, lane cluster-count sweeps $K\in\{3,4,5,6,8\}$, and strictly causal trailing directional smoothing with backward course differentiation (Table~\ref{tab:s_robust}), (iv)~fold-by-fold 5-fold vessel-disjoint cross-validation and $B=5{,}000$ MMSI-clustered block bootstrap statistics with exact two-sided Holm--Bonferroni $p$-values (Table~\ref{tab:s_cv_boot}), and (v)~quantitative summaries of the four unseen-vessel real AIS case studies (Table~\ref{tab:s_cases}). All scripts and raw CSV/JSON artifacts are archived at \url{https://github.com/ardacanakci16-web/Ocean_Engineering_AIS_Anomaly_Manuscript}.
+This Supplementary Material provides five companion reference tables from the single locked canonical pipeline supporting the main manuscript: (i)~exact mathematical definitions of the global and segment-contextual sliding-window feature spaces (Table~\ref{tab:s_features}), (ii)~sliding-window length sensitivity across $W \in \{3, 5, 7, 10\}$~min (Table~\ref{tab:s_win}), (iii)~maritime preprocessing and architectural robustness checks including true-heading (HDG) turn-rate masking, lane cluster-count sweeps $K\in\{3,4,5,6,8\}$, and strictly causal trailing directional smoothing with backward course differentiation (Table~\ref{tab:s_robust}), (iv)~fold-by-fold 5-fold vessel-disjoint cross-validation and $B=5{,}000$ MMSI-clustered block bootstrap statistics with exact two-sided Holm--Bonferroni $p$-values (Table~\ref{tab:s_cv_boot}), and (v)~quantitative summaries of the four unseen-vessel real AIS case studies (Table~\ref{tab:s_cases}). All scripts and raw CSV/JSON artifacts are archived at \url{https://github.com/ardacanakci16-web/Ocean_Engineering_AIS_Anomaly_Manuscript}.
 \end{abstract}
 
 \begin{keywords}
@@ -65,36 +65,36 @@ AIS anomaly detection \sep Supplementary tables \sep Robustness checks \sep Cros
 \scriptsize
 \renewcommand{\arraystretch}{0.95}
 \setlength{\tabcolsep}{3.5pt}
-\resizebox{0.95\textwidth}{!}{%
-\begin{tabular}{>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{4.2cm}}
+\resizebox{0.94\textwidth}{!}{%
+\begin{tabular}{>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{4.4cm}}
 \toprule
-\textbf{Space} & \textbf{Feature Name} & \textbf{Window Definition ($t \in [k-W+1, k]$)} & \textbf{Physical / Maritime Meaning} \\
+\textbf{Space} & \textbf{Feature Symbol} & \textbf{Window Definition ($t \in [k-W+1, k]$)} & \textbf{Physical / Maritime Meaning} \\
 \midrule
 \multirow{6}{*}{Global ($\mathbf{x}^{\text{glob}}_w$)}
- & \texttt{g\_d\_route\_mean, max} & $\text{mean}(d_{\text{global}}),\ \max(d_{\text{global}})$ (km) & Undirected distance to nearest lane \\
- & \texttt{g\_sog\_mean, std, min, max} & $\text{mean/std/min/max}(v_t)$ (kn) & Unconditioned window speed stats ($\text{ddof}=0$) \\
- & \texttt{g\_rot\_mean, max} & $\text{mean}(|\omega_t|),\ \max(|\omega_t|)$ ($^\circ$/min) & Unconditioned rate of turn \\
- & \texttt{g\_acc\_max} & $\max(|a_t|)$ (kn/min) & Peak speed change magnitude \\
- & \texttt{g\_low\_speed\_frac} & $(1/W)\sum \mathbb{I}(v_t < 2.5\text{ kn})$ & Global low-speed / stop fraction \\
- & \texttt{g\_neighbor\_mean} & $\text{mean}(\text{neighbor\_count}_t)$ & Distinct cargo vessels within 3.0~km (120~s bin) \\
+ & $\bar{d}_{\text{glob}},\ d^{\max}_{\text{glob}}$ & $\text{mean}(d_{\text{global}}),\ \max(d_{\text{global}})$ (km) & Undirected distance to nearest lane \\
+ & $\bar{v},\ \sigma_v,\ v_{\min},\ v_{\max}$ & $\text{mean/std/min/max}(v_t)$ (kn) & Unconditioned window speed stats ($\text{ddof}=0$) \\
+ & $\bar{\omega},\ \omega_{\max}$ & $\text{mean}(|\omega_t|),\ \max(|\omega_t|)$ ($^\circ$/min) & Unconditioned rate of turn \\
+ & $a_{\max}$ & $\max(|a_t|)$ (kn/min) & Peak speed change magnitude \\
+ & $f_{\text{low}}^{\text{glob}}$ & $(1/W)\sum \mathbb{I}(v_t < 2.5\text{ kn})$ & Global low-speed / stop fraction \\
+ & $\bar{N}_{\text{nbr}}$ & $\text{mean}(N_{\text{nbr},t})$ & Distinct cargo vessels within 3.0~km (120~s bin) \\
 \midrule
 \multirow{9}{*}{Contextual ($\mathbf{x}^{\text{ctx}}_w$)}
- & \texttt{c\_z\_route\_mean, max} & $\text{mean}(z_{\text{route}}),\ \max(z_{\text{route}})$ ($\sigma$) & Segment-scaled directional off-track \\
- & \texttt{c\_z\_local\_sog\_mean} & $\text{mean}(z_{\text{loc,sog}})$ ($\sigma$) & Signed speed residual vs.\ local $k$-NN \\
- & \texttt{c\_z\_local\_sog\_abs\_mean, max} & $\text{mean}(|z_{\text{loc,sog}}|),\ \max(|z_{\text{loc,sog}}|)$ & Absolute local speed residual (post-clip) \\
- & \texttt{c\_z\_sog\_seg\_mean} & $\text{mean}(z_v)$ ($\sigma$) & Segment-level signed speed residual \\
- & \texttt{c\_z\_cog\_mean, max} & $\text{mean}(z_{\theta}),\ \max(z_{\theta})$ ($\sigma$) & Course misalignment vs.\ lane bearing \\
- & \texttt{c\_z\_rot\_mean, max} & $\text{mean}(z_{\text{rot}}),\ \max(z_{\text{rot}})$ ($\sigma$) & Turn rate excess above local zone norm \\
- & \texttt{c\_z\_acc\_max} & $\max(z_{\text{acc}})$ ($\sigma$) & Acceleration excess above zone norm \\
- & \texttt{c\_low\_speed\_outer} & $(1/W)\sum \mathbb{I}(v_t < 3.5\text{ kn} \wedge z_t \ge 2)$ & Active-corridor (Z3--Z4) loitering flag \\
- & \texttt{c\_neighbor\_mean} & $\text{mean}(\text{neighbor\_count}_t)$ & Same-class cargo density (3.0~km, 120~s bin) \\
+ & $\bar{z}_{\text{route}},\ z^{\max}_{\text{route}}$ & $\text{mean}(z_{\text{route}}),\ \max(z_{\text{route}})$ ($\sigma$) & Segment-scaled directional off-track \\
+ & $\bar{z}_{\text{loc,sog}}$ & $\text{mean}(z_{\text{loc,sog}})$ ($\sigma$) & Signed speed residual vs.\ local $k$-NN \\
+ & $\overline{|z_{\text{loc,sog}}|},\ |z_{\text{loc,sog}}|_{\max}$ & $\text{mean}(|z_{\text{loc,sog}}|),\ \max(|z_{\text{loc,sog}}|)$ & Absolute local speed residual (post-clip) \\
+ & $\bar{z}_{v}$ & $\text{mean}(z_v)$ ($\sigma$) & Segment-level signed speed residual \\
+ & $\bar{z}_{\theta},\ z^{\max}_{\theta}$ & $\text{mean}(z_{\theta}),\ \max(z_{\theta})$ ($\sigma$) & Course misalignment vs.\ lane bearing \\
+ & $\bar{z}_{\text{rot}},\ z^{\max}_{\text{rot}}$ & $\text{mean}(z_{\text{rot}}),\ \max(z_{\text{rot}})$ ($\sigma$) & Turn rate excess above local zone norm \\
+ & $z^{\max}_{\text{acc}}$ & $\max(z_{\text{acc}})$ ($\sigma$) & Acceleration excess above zone norm \\
+ & $f_{\text{low}}^{\text{out}}$ & $(1/W)\sum \mathbb{I}(v_t < 3.5\text{ kn} \wedge z_t \ge 2)$ & Active-corridor (Z3--Z4) loitering flag \\
+ & $\bar{N}_{\text{nbr}}$ & $\text{mean}(N_{\text{nbr},t})$ & Same-class cargo density (3.0~km, 120~s bin) \\
 \midrule
-Post-Hoc Diag. & \texttt{c\_inner\_speed\_cap\_excess} & $\mathbb{I}(z_k \le 1)\cdot \max(0, \max(v_t) - 9.5)$ & Empirical inner speed ceiling ($4.89\text{ m/s}$ [$9.5\text{ kn}$]) \\
+Post-Hoc Diag. & $z_{\text{cap}}^{\text{in}}$ & $\mathbb{I}(z_k \le 1)\cdot \max(0, \max(v_t) - 9.5)$ & Empirical inner speed ceiling ($4.89\text{ m/s}$ [$9.5\text{ kn}$]) \\
 \bottomrule
 \end{tabular}%
 }
 \par\vspace{2pt}\raggedright\scriptsize
-Note: SI conversions: $1\text{ kn} = 0.5144\text{ m/s}$ ($2.5\text{ kn}=1.29\text{ m/s}$, $3.5\text{ kn}=1.80\text{ m/s}$, $9.5\text{ kn}=4.89\text{ m/s}$, statutory $12.0\text{ kn}=6.17\text{ m/s}$); $1^\circ/\text{min}=0.291\text{ mrad/s}$; $1\text{ kn/min}=8.57\times 10^{-3}\text{ m/s}^2$. Point-level clipping bounds: $z_{\text{route}}\in[0,20]$, $z_{\text{loc,sog}}, z_v\in[-12,12]$, $z_\theta, z_{\text{rot}}, z_{\text{acc}}\in[0,15]$; $|\cdot|$ in \texttt{c\_z\_local\_sog\_abs\_*} is applied after clipping.
+Note: SI conversions: $1\text{ kn} = 0.5144\text{ m/s}$ ($2.5\text{ kn}=1.29\text{ m/s}$, $3.5\text{ kn}=1.80\text{ m/s}$, $9.5\text{ kn}=4.89\text{ m/s}$, statutory $12.0\text{ kn}=6.17\text{ m/s}$); $1^\circ/\text{min}=0.291\text{ mrad/s}$; $1\text{ kn/min}=8.57\times 10^{-3}\text{ m/s}^2$. Point-level clipping bounds: $z_{\text{route}}\in[0,20]$, $z_{\text{loc,sog}}, z_v\in[-12,12]$, $z_\theta, z_{\text{rot}}, z_{\text{acc}}\in[0,15]$; the absolute value in $\overline{|z_{\text{loc,sog}}|}$ and $|z_{\text{loc,sog}}|_{\max}$ is applied after clipping.
 \end{table*}
 \clearpage
 
@@ -128,7 +128,7 @@ Note: Window durations correspond to $180$, $300$, $420$, and $600\text{ s}$ ($1
 
 \begin{table*}[width=\textwidth,pos=htp]
 \centering
-\caption{Maritime preprocessing and architectural robustness checks (5-seed means $\pm$ sample SD, $\text{ddof}=1$, at clean-frozen $\alpha=2.5\%$ calibration): true-heading (\texttt{HDG}) ROT with strict low-speed masking, lane cluster count $K\in\{3,4,5,6,8\}$, and strictly causal trailing directional smoothing with backward course differentiation.}
+\caption{Maritime preprocessing and architectural robustness checks (5-seed means $\pm$ sample SD, $\text{ddof}=1$, at clean-frozen $\alpha=2.5\%$ calibration): true-heading (HDG) ROT with strict low-speed masking, lane cluster count $K\in\{3,4,5,6,8\}$, and strictly causal trailing directional smoothing with backward course differentiation.}
 \label{tab:s_robust}
 \scriptsize
 \setlength{\tabcolsep}{4.0pt}
@@ -154,7 +154,7 @@ Causal Directional/Course Filtering (SC-IF) & Trailing Eq.~(4) $[t-4, t]$ + Back
 \end{tabular}%
 }
 \par\vspace{2pt}\raggedright\scriptsize
-Note: NOAA AccessAIS omits native gyrocompass \texttt{ROT}; HDG-ROT computes turn rate from raw AIS \texttt{HDG} on unperturbed tracks (COG fallback when \texttt{HDG} is missing or on coordinate-perturbed tracks), masking $\text{SOG}<1.03\text{ m/s}$ ($2.0\text{ kn}$) and capping at $40^\circ/\text{min}$ ($11.6\text{ mrad/s}$). Training 95th-percentile HDG-ROT spans $20.0^\circ/18.0^\circ$ ($5.8/5.2\text{ mrad/s}$, Z1 Inb/Out), $13.0^\circ/13.0^\circ$ (Z2), $8.0^\circ/8.0^\circ$ (Z3), and $2.0^\circ/2.0^\circ/\text{min}$ ($0.58\text{ mrad/s}$, Z4). For $K=8$, clusters with $<4$ training tracks are pruned, retaining 7 centerlines/direction. In the causal filtering check, backward Eq.~(2) was applied to all unperturbed tracks (train, clean val/test, and future real), while perturbed val/test copies recomputed COG inside \texttt{inject\_perturbation}.
+Note: NOAA AccessAIS omits native gyrocompass ROT; HDG-ROT computes turn rate from raw AIS HDG on unperturbed tracks (COG fallback when HDG is missing or on coordinate-perturbed tracks), masking $\text{SOG}<1.03\text{ m/s}$ ($2.0\text{ kn}$) and capping at $40^\circ/\text{min}$ ($11.6\text{ mrad/s}$). Training 95th-percentile HDG-ROT spans $20.0^\circ/18.0^\circ$ ($5.8/5.2\text{ mrad/s}$, Z1 Inb/Out), $13.0^\circ/13.0^\circ$ (Z2), $8.0^\circ/8.0^\circ$ (Z3), and $2.0^\circ/2.0^\circ/\text{min}$ ($0.58\text{ mrad/s}$, Z4). For $K=8$, clusters with $<4$ training tracks are pruned, retaining 7 centerlines/direction. In the causal filtering check, backward Eq.~(2) was applied to all unperturbed tracks (train, clean val/test, and future real), while perturbed val/test copies recomputed COG consistently within the controlled perturbation generator.
 \end{table*}
 \clearpage
 
@@ -218,6 +218,6 @@ Note: In Panel~A, Fold-1 clean FPR was 3.16\% (GST), 9.43\% (G-IF), 16.39\% (SC-
 Note: SI conversions: $1\text{ min} = 60\text{ s}$; $1\text{ kn} = 0.5144\text{ m/s}$; $1^\circ/\text{min} = 0.291\text{ mrad/s}$ ($132.0^\circ/\text{min}=38.4\text{ mrad/s}$, $116.0^\circ/\text{min}=33.7\text{ mrad/s}$, $178.9^\circ/\text{min}=52.0\text{ mrad/s}$, $17.1^\circ/\text{min}=5.0\text{ mrad/s}$). ``gap-ov.'' reports how many SC-IF alerted windows directly overlap a raw AIS gap $>300\text{ s}$ (Case~2's 441~s gap overlapped 10 G-IF windows but 0 SC-IF windows; Case~3's 940~s gaps overlapped 40 of 440 alerted windows; Case~4's 1,080~s blackout overlapped 4 of 5 alerted windows). $^\dagger$Apparent peak ROT values $>100^\circ/\text{min}$ in Cases~1--3 arise from Eq.~(2) displacement-gradient amplification at near-zero speeds or tug-assisted basin pivoting, not unassisted rudder turns.
 \end{table*}
 
-\noindent\textit{Reproducibility note:} All five supplementary tables above were generated directly from the locked canonical repository execution (\texttt{pandas 3.1.2}, \texttt{scikit-learn 1.9.1}, \texttt{PyTorch 2.15.0+cpu}) archived in \texttt{data/} and \texttt{src/}.
+\noindent\textit{Reproducibility note:} All five supplementary tables above were generated directly from the locked canonical scientific Python pipeline (pandas 3.1.2, scikit-learn 1.9.1, and PyTorch 2.15.0 in CPU mode) archived with the derived data tables and analysis scripts in the public repository.
 
 \end{document}

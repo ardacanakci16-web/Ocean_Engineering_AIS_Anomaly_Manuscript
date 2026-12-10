@@ -119,7 +119,7 @@ def build_methods_workflow(out_dir: str) -> None:
     d.box("fc", 5, 46, 38, 16.5, "Context Residuals (13-D)", role="novel", bold=True,
           sub=r"$z_{\mathrm{route}}, z_{\mathrm{loc,sog}}, z_v, z_\theta,$" + "\n" + r"$z_{\mathrm{rot}}, z_{\mathrm{acc}}$, outer-low")
     d.box("gapf", 5, 72, 38, 12.5, "Raw AIS Gap Tracker", role="process",
-          sub=r"$\mathrm{ais\_gap\_max} > 300\ \mathrm{s}$")
+          sub=r"$\Delta t_{\mathrm{gap,max}} > 300\ \mathrm{s}$")
 
     d.arrow("win", "fg", out="bottom", inn="top", fo=0.5, fi=0.5, flow="data")
     d.arrow("win", "fc", out="left", inn="left", fo=0.5, fi=0.5,
